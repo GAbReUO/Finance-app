@@ -36,7 +36,7 @@ const fixCards = s => {
   s.cards = (s.cards || []).map(c => typeof c === 'string' ? { name: c, color: (BANKS.find(b => b[0].toLowerCase() === c.toLowerCase()) || [0, '#94a3b8'])[1] } : c);
   if (!s.cardsInit) { BANKS.forEach(([name, color]) => { if (!s.cards.some(c => c.name.toLowerCase() === name.toLowerCase())) s.cards.push({ name, color }); }); s.cardsInit = true; }
 };
-const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []; s.shareLabels ??= {}; s.months ??= {}; s.m27 ??= {}; s.plans ??= []; s.parcCard ??= {}; fixCards(s); s.res ??= { inicial: 0, saidas: [] }; s.res.extras ??= []; s.sim ??= { entrada: 0, itens: [] }; return s; };
+const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []; s.shareLabels ??= {}; s.months ??= {}; s.m27 ??= {}; s.plans ??= []; s.parcCard ??= {}; fixCards(s); s.res ??= { inicial: 0, saidas: [] }; s.res.extras ??= []; s.sim ??= { entrada: 0, itens: [] }; s.notes ??= { html: '', vals: [] }; s.notes.vals ??= []; return s; };
 
 let S = fix(JSON.parse(localStorage.getItem('fin26') || 'null') || DEF());
 let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, ppick = false, spick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
@@ -123,7 +123,7 @@ function side() {
   $('#nav').innerHTML = it('home', 'Início', '🏠') + it('dash', 'Dashboard', '📊') +
     `<button data-t="1" class="${view === 'mes' ? 'on' : ''}">🗓️ <span>Mês</span><i>${open ? '▾' : '▸'}</i></button>` +
     (open ? `<div class="sub">${MES.map((n, i) => `<button data-m="${i}" class="${view === 'mes' && mi === i ? 'on' : ''} ${i === ACTM() ? 'now' : ''}">${n}</button>`).join('')}</div>` : '') +
-    it('cg', 'Controle Geral', '📋') + it('res', 'Reserva', '💰') + it('sim', 'Simulação', '🧮') + it('parc', 'Parcelamentos', '📆') + it('plan', 'Planejamento', '🎯') + it('cats', 'Categorias', '🏷️') + (viewing ? '' : it('share', 'Compartilhar', '🤝'));
+    it('cg', 'Controle Geral', '📋') + it('res', 'Reserva', '💰') + it('sim', 'Simulação', '🧮') + it('notes', 'Anotações', '📝') + it('parc', 'Parcelamentos', '📆') + it('plan', 'Planejamento', '🎯') + it('cats', 'Categorias', '🏷️') + (viewing ? '' : it('share', 'Compartilhar', '🤝'));
 }
 
 // ---------- telas ----------
@@ -202,7 +202,7 @@ const budAlerts = () => {
 };
 function home() {
   const T = [['dash', '📊', 'Dashboard', 'O ano em gráficos que você monta e filtra.'], ['mes', '🗓️', 'Mês', 'Gastos, saldo e parcelas do mês.'], ['cg', '📋', 'Controle Geral', 'Todos os meses lado a lado, por categoria.'],
-    ['res', '💰', 'Reserva', 'Quanto você guardou e o que já saiu.'], ['sim', '🧮', 'Simulação', 'Teste contas e veja quanto sobra.'], ['parc', '📆', 'Parcelamentos', 'Linha do tempo de todas as parcelas.'], ['plan', '🎯', 'Planejamento', 'Calcule e acompanhe planos de economia.'], ['cats', '🏷️', 'Categorias', 'Crie categorias e escolha as cores.'], ['share', '🤝', 'Compartilhar', 'Deixe outras pessoas verem a sua base.']];
+    ['res', '💰', 'Reserva', 'Quanto você guardou e o que já saiu.'], ['sim', '🧮', 'Simulação', 'Teste contas e veja quanto sobra.'], ['notes', '📝', 'Anotações', 'Notas livres e valores padrão (VA, VR...).'], ['parc', '📆', 'Parcelamentos', 'Linha do tempo de todas as parcelas.'], ['plan', '🎯', 'Planejamento', 'Calcule e acompanhe planos de economia.'], ['cats', '🏷️', 'Categorias', 'Crie categorias e escolha as cores.'], ['share', '🤝', 'Compartilhar', 'Deixe outras pessoas verem a sua base.']];
   return `<h1>Olá${user ? ', ' + esc(uname(user)) : ''} 👋</h1>${budAlerts()}
   <div class="card hero"><p>O <b>Oliveira Finance App</b> reúne o controle financeiro da família: registre os gastos de cada mês, acompanhe a reserva, simule as contas do próximo mês e veja tudo em gráficos. Os dados ficam salvos na nuvem, na sua conta.</p></div>
   <div class="tiles">${T.map(([v, i, n, d]) => `<button class="card tile" data-ui="go" data-v="${v}"><span class="ti">${i}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
@@ -298,6 +298,60 @@ function sim() {
   <button class="x" data-act="simparc">+ Trazer parcelas de ${MES[simMi ?? mi]}</button><button class="x" data-act="simclear">Limpar tudo</button></div>
   <div class="scroll"><table class="simt"><tr><th>Usar</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>${rows}</table></div></div>
   <div class="card"><h2>Gastos × Disponível${sobra < 0 ? ' · gastos acima da entrada' : ''}</h2><div class="chart" style="height:320px"><canvas id="cs"></canvas></div></div></div>`;
+}
+
+// ---------- anotações (janela independente: nada daqui alimenta outras telas) ----------
+const SAFE_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'BR', 'DIV', 'P', 'SPAN', 'UL', 'OL', 'LI', 'H3', 'FONT']);
+const cleanHtml = h => {
+  const d = new DOMParser().parseFromString('<body>' + (h || '') + '</body>', 'text/html');
+  const w = n => [...n.childNodes].forEach(c => {
+    if (c.nodeType === 3) return;
+    if (c.nodeType !== 1) { c.remove(); return; }
+    if (!SAFE_TAGS.has(c.tagName)) { if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META)$/.test(c.tagName)) c.remove(); else { w(c); c.replaceWith(...c.childNodes); } return; }
+    [...c.attributes].forEach(a => {
+      if (a.name === 'style') c.setAttribute('style', a.value.split(';').map(x => x.trim()).filter(x => /^(color|background-color|font-weight|font-style|text-decoration(-line)?|text-align)\s*:/i.test(x) && !/url\(|expression|javascript/i.test(x)).join(';'));
+      else if (!(c.tagName === 'FONT' && a.name === 'color')) c.removeAttribute(a.name);
+    });
+    w(c);
+  });
+  w(d.body); return d.body.innerHTML;
+};
+let lastR = null;
+function notesV() {
+  const n = S.notes, ro = !!viewing;
+  const sw = (cmd, c) => `<button type="button" class="sw" data-nt="${cmd}" data-v="${c}" style="background:${c}" title="${c}"></button>`;
+  const TC = ['#ededed', '#22c55e', '#f43f5e', '#f59e0b', '#3b82f6', '#a855f7', '#8a8a8a'], HC = ['#fde047', '#86efac', '#f9a8d4', '#93c5fd', '#fdba74', '#d8b4fe'];
+  const tb = ro ? '' : `<div class="ntb" id="ntb">
+    <button type="button" data-nt="bold" title="Negrito"><b>B</b></button><button type="button" data-nt="italic" title="Itálico"><i>I</i></button><button type="button" data-nt="underline" title="Sublinhado"><u>U</u></button><button type="button" data-nt="strikeThrough" title="Tachado"><s>S</s></button>
+    <span class="sep"></span><button type="button" data-nt="h3" title="Título">T</button><button type="button" data-nt="insertUnorderedList" title="Lista">•≡</button><button type="button" data-nt="insertOrderedList" title="Lista numerada">1≡</button>
+    <span class="sep"></span><small>Texto</small>${TC.map(c => sw('foreColor', c)).join('')}<input type="color" data-ntc="foreColor" value="#22c55e" title="Cor personalizada do texto">
+    <span class="sep"></span><small>Destaque</small>${HC.map(c => sw('hlp', c)).join('')}<input type="color" data-ntc="hiliteColor" value="#fde047" title="Cor personalizada do fundo"><button type="button" data-nt="hl" data-v="transparent" title="Remover destaque">⊘</button>
+    <span class="sep"></span><button type="button" data-nt="removeFormat" title="Limpar formatação">Tx</button></div>`;
+  post = () => {
+    const ed = $('#ned'); if (!ed) return;
+    ed.innerHTML = cleanHtml(n.html);
+    if (ro) return;
+    const D = document, sv = () => { n.html = cleanHtml(ed.innerHTML); save(); };
+    const ex = (c, v) => {
+      ed.focus(); D.execCommand('styleWithCSS', false, true);
+      const hl = (col) => D.execCommand('hiliteColor', false, col) || D.execCommand('backColor', false, col);
+      if (c === 'hl') hl(v); else if (c === 'hlp') { hl(v); D.execCommand('foreColor', false, '#0a0a0a'); }
+      else if (c === 'hiliteColor') hl(v);
+      else if (c === 'h3') D.execCommand('formatBlock', false, String(D.queryCommandValue('formatBlock')).toLowerCase() === 'h3' ? 'div' : 'h3');
+      else D.execCommand(c, false, v);
+      sv();
+    };
+    let t; ed.oninput = () => { clearTimeout(t); t = setTimeout(sv, 500); }; ed.onblur = () => { clearTimeout(t); sv(); };
+    ed.onpaste = e => { e.preventDefault(); D.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); };
+    $('#ntb').onmousedown = e => { const b = e.target.closest('button[data-nt]'); if (b) { e.preventDefault(); ex(b.dataset.nt, b.dataset.v); } };
+    $('#ntb').oninput = e => { const i = e.target.closest('input[data-ntc]'); if (!i) return; if (lastR) { const s = getSelection(); s.removeAllRanges(); s.addRange(lastR); } ex(i.dataset.ntc, i.value); };
+    if (!window.__ntsel) { window.__ntsel = 1; D.addEventListener('selectionchange', () => { const e = $('#ned'), s = getSelection(); if (e && s.rangeCount && e.contains(s.anchorNode)) lastR = s.getRangeAt(0).cloneRange(); }); }
+  };
+  const rows = n.vals.map(x => `<tr><td><input data-f="nvd" data-id="${x.id}" value="${esc(x.desc)}"></td><td><input type="number" step="0.01" data-f="nvv" data-id="${x.id}" value="${x.valor || ''}"></td><td><input data-f="nvf" data-id="${x.id}" value="${esc(x.dia)}" placeholder="ex.: dia 5"></td><td><button class="x" data-act="delnv" data-id="${x.id}" title="Remover">✕</button></td></tr>`).join('');
+  return `<h1>Anotações</h1><div class="cols nts"><div class="card"><h2>Notas gerais</h2>${tb}<div id="ned" class="ned" contenteditable="${ro ? 'false' : 'true'}" data-ph="Escreva aqui suas anotações, metas e lembretes..."></div></div>
+  <div class="card"><h2>Valores padrão</h2><small style="color:var(--mut)">Valores que você recebe ou paga com frequência (alimentação, refeição...). São só para consulta: não entram em nenhuma outra tela.</small>
+  <div class="row" style="margin-top:12px"><input id="nvd" placeholder="Descrição (ex.: Vale alimentação)" style="flex:1;min-width:150px"><input id="nvv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="nvf" placeholder="Dia / frequência" style="width:130px"><button class="b" data-act="addnv">Adicionar</button></div>
+  <div class="scroll"><table><tr><th>Descrição</th><th>Valor</th><th>Dia / frequência</th><th></th></tr>${rows}${n.vals.length ? `<tr class="sum"><td>Soma dos valores listados</td><td colspan="3">${brl(sum(n.vals, x => x.valor))}</td></tr>` : ''}</table></div></div></div>`;
 }
 
 function catsV() {
@@ -489,7 +543,7 @@ function render() {
   charts.forEach(c => c.destroy()); charts = []; post = null; side(); document.body.classList.toggle('lock', !!(fb && !user));
   if (fb && !user) { $('#main').innerHTML = loginV(); return; }
   if (viewing && view === 'share') view = 'home';
-  $('#main').innerHTML = (viewing ? ban() : '') + { home, dash, mes, cg, res, sim, cats: catsV, share: shareV, parc: parcV, plan: planV }[view]();
+  $('#main').innerHTML = (viewing ? ban() : '') + { home, dash, mes, cg, res, sim, notes: notesV, cats: catsV, share: shareV, parc: parcV, plan: planV }[view]();
   Object.entries(drf).forEach(([k, v]) => { const el = $('#' + k); if (el && el.tagName !== 'DIV') el.value = v; });
   post?.();
   if (viewing) $('#main').querySelectorAll('input,select,[data-act]').forEach(el => { if (el.dataset.act !== 'backmine') el.disabled = true; });
@@ -498,6 +552,8 @@ function render() {
 // ---------- eventos ----------
 const val = id => $(id)?.value;
 const ACT = {
+  addnv() { const d = (val('#nvd') || '').trim(); if (d) S.notes.vals.push({ id: uid(), desc: d, valor: +val('#nvv') || 0, dia: (val('#nvf') || '').trim() }); },
+  delnv(d) { S.notes.vals = S.notes.vals.filter(x => x.id !== d.id); },
   login() { fb.au.signInWithEmailAndPassword(fb.auth, val('#em'), val('#pw')).catch(e => alert(ERR(e))); },
   signup() { const n = val('#nm').trim(); if (!n) return alert('Informe seu nome para criar a conta.'); fb.au.createUserWithEmailAndPassword(fb.auth, val('#em'), val('#pw')).then(c => fb.au.updateProfile(c.user, { displayName: n })).then(() => { userBox(); render(); }).catch(e => alert(ERR(e))); },
   addtx() { const v = +val('#nv'); if (v) M(mi).tx.push({ id: uid(), date: val('#nd'), valor: v, pag: val('#np'), cat: val('#nc'), desc: val('#ni') }); },
@@ -604,6 +660,7 @@ $('#main').onclick = e => {
 $('#main').onchange = e => {
   const t = e.target, f = t.dataset.f; if (!f) return; if (viewing) return render();
   if (f.startsWith('gd_')) { gd[f.slice(3)] = t.value; return render(); }
+  if (/^nv[dvf]$/.test(f)) { const x = S.notes.vals.find(v => v.id === t.dataset.id); if (x) { if (f === 'nvd') x.desc = t.value; else if (f === 'nvv') x.valor = +t.value; else x.dia = t.value; save(); } return render(); }
   if (f.startsWith('pl_')) { plan[f.slice(3)] = t.value; return render(); }
   const g = S.dash.find(x => x.id === t.dataset.id), c = cat(t.dataset.id), i = M(mi).inst.find(x => x.id === t.dataset.id), s = S.sim.itens.find(x => x.id === t.dataset.id);
   if (f === 'saldo') M(mi).saldo = +t.value;
