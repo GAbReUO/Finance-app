@@ -3,7 +3,9 @@ import { cfg } from './firebase-config.js';
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const PAG = ['PIX','Cartão Débito','Cartão Crédito','Dinheiro','Transferência'];
 const $ = s => document.querySelector(s);
-const brl = v => (+v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+let PRIV = localStorage.getItem('fin_priv') === '1';
+const brl = v => PRIV ? 'R$ ••••' : (+v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const todayStr = () => { const t = new Date(), p = n => String(n).padStart(2, '0'); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`; };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 9);
 let YR = 2026;
@@ -39,7 +41,7 @@ const fixCards = s => {
 const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []; s.shareLabels ??= {}; s.months ??= {}; s.m27 ??= {}; s.plans ??= []; s.parcCard ??= {}; fixCards(s); s.res ??= { inicial: 0, saidas: [] }; s.res.extras ??= []; s.sim ??= { entrada: 0, itens: [] }; s.notes ??= { html: '', vals: [] }; s.notes.vals ??= []; return s; };
 
 let S = fix(JSON.parse(localStorage.getItem('fin26') || 'null') || DEF());
-let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, ppick = false, spick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
+let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
 const M = i => MY(YR, i);
 const cat = id => S.cats.find(c => c.id === id);
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
@@ -123,7 +125,8 @@ function side() {
   $('#nav').innerHTML = it('home', 'Início', '🏠') + it('dash', 'Dashboard', '📊') +
     `<button data-t="1" class="${view === 'mes' ? 'on' : ''}">🗓️ <span>Mês</span><i>${open ? '▾' : '▸'}</i></button>` +
     (open ? `<div class="sub">${MES.map((n, i) => `<button data-m="${i}" class="${view === 'mes' && mi === i ? 'on' : ''} ${i === ACTM() ? 'now' : ''}">${n}</button>`).join('')}</div>` : '') +
-    it('cg', 'Controle Geral', '📋') + it('res', 'Reserva', '💰') + it('sim', 'Simulação', '🧮') + it('notes', 'Anotações', '📝') + it('parc', 'Parcelamentos', '📆') + it('plan', 'Planejamento', '🎯') + it('cats', 'Categorias', '🏷️') + (viewing ? '' : it('share', 'Compartilhar', '🤝'));
+    it('cg', 'Controle Geral', '📋') + it('res', 'Reserva', '💰') + it('sim', 'Simulação', '🧮') + it('notes', 'Anotações', '📝') + it('parc', 'Parcelamentos', '📆') + it('plan', 'Planejamento', '🎯') + it('cats', 'Categorias', '🏷️') + (viewing ? '' : it('share', 'Compartilhar', '🤝')) +
+    `<button data-priv="1" class="${PRIV ? 'on' : ''}" title="Ocultar ou mostrar os valores">${PRIV ? '🙈' : '👁️'} <span>${PRIV ? 'Mostrar valores' : 'Ocultar valores'}</span></button>`;
 }
 
 // ---------- telas ----------
@@ -133,7 +136,7 @@ const LAB = { id: 'lab', afterDatasetsDraw(ch) {
   ch.data.datasets.forEach((d, i) => ch.getDatasetMeta(i).data.forEach((b, j) => {
     const v = d.data[j]; if (!v) return;
     x.save(); x.fillStyle = d.lc || d.borderColor; x.font = (big ? 'bold 14px' : 'bold 12px') + ' sans-serif'; x.textAlign = 'center'; x.textBaseline = 'bottom';
-    x.fillText(big ? brl(v) : Math.round(v).toLocaleString('pt-BR'), b.x, b.y - 4); x.restore();
+    x.fillText(PRIV ? '•••' : big ? brl(v) : Math.round(v).toLocaleString('pt-BR'), b.x, b.y - 4); x.restore();
   }));
 } };
 const RLAB = { id: 'rlab', afterDatasetsDraw(ch) {
@@ -146,8 +149,27 @@ const RLAB = { id: 'rlab', afterDatasetsDraw(ch) {
     x.strokeText(t, px, py); x.fillText(t, px, py); x.restore();
   });
 } };
+const cmpM = g => { const a = Math.max(0, ACTM()); return [g.m1 ?? Math.max(0, a - 1), g.m2 ?? a]; };
+const cmpData = g => {
+  const [a, b] = cmpM(g), cs = S.cats.filter(k => g.cats.length ? g.cats.includes(k.id) : !k.saving);
+  const it = cs.map(k => ({ k, a: catMonth(k, a), b: catMonth(k, b) })).filter(x => x.a > 0 || x.b > 0);
+  return { a, b, it, ta: sum(it, x => x.a), tb: sum(it, x => x.b) };
+};
+const cmpSum = g => {
+  const { a, b, ta, tb } = cmpData(g), d = tb - ta, pc = ta ? Math.abs(d / ta * 100).toFixed(0) + '%' : '—';
+  return `<div class="cmps"><span>${MES[a]}: <b>${brl(ta)}</b></span><span>${MES[b]}: <b>${brl(tb)}</b></span><b class="${d > 0 ? 'neg' : 'pos'}">${d === 0 ? '=' : d > 0 ? '▲' : '▼'} ${pc} (${d > 0 ? '+' : '−'}${brl(Math.abs(d))})</b></div>`;
+};
 function drawChart(g) {
   if (g.type === 'area') g.type = 'line';
+  if (g.type === 'compare') {
+    const { a, b, it } = cmpData(g);
+    return charts.push(new Chart($('#ch_' + g.id), { type: 'bar',
+      data: { labels: it.map(x => x.k.name), datasets: [{ label: MES[a], data: it.map(x => x.a), backgroundColor: '#737373' }, { label: MES[b], data: it.map(x => x.b), backgroundColor: '#22c55e' }] },
+      options: { indexAxis: 'y', maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        scales: { x: { ticks: { callback: v => brl(v) } }, y: { ticks: { font: { size: 14 } } } },
+        plugins: { legend: { position: 'top', labels: { font: { size: 14 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${brl(c.parsed.x)}`,
+          footer: its => { if (its.length < 2) return ''; const A = its[0].parsed.x, d = its[1].parsed.x - A; return `Variação: ${d > 0 ? '▲ +' : d < 0 ? '▼ −' : '= '}${brl(Math.abs(d))}${A ? ' (' + (d / A * 100).toFixed(0) + '%)' : ''}`; } } } } } }));
+  }
   const ms = MES.map((_, i) => i).filter(i => i >= g.from && i <= g.to), id = '#ch_' + g.id;
   const cs = S.cats.filter(k => g.cats.length ? g.cats.includes(k.id) : !k.saving);
   if (g.type === 'donut' || g.type === 'pie') return donut(id, cs.map(k => ({ n: k.name, c: k.color, v: sum(ms, i => catMonth(k, i)) })).filter(x => x.v > 0), g.lbl || null, g.type === 'pie' ? '0%' : undefined);
@@ -181,15 +203,15 @@ function dash() {
   const opt = (arr, v) => arr.map(([k, l]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${l}</option>`).join('');
   const mo = MES.map((m, i) => [i, m]);
   const panel = g => `<div class="gs"><div class="row"><input data-f="gtitle" data-id="${g.id}" value="${esc(g.title)}" placeholder="Título do gráfico" style="flex:1;min-width:140px">
-    <select data-f="gtype" data-id="${g.id}">${opt([['bar', 'Barras'], ['line', 'Linhas'], ['hbar', 'Ranking (barras horizontais)'], ['radar', 'Radar'], ['donut', 'Rosca'], ['pie', 'Pizza']], g.type)}</select>
-    ${!['donut', 'pie', 'hbar', 'radar'].includes(g.type) ? `<select data-f="gmetric" data-id="${g.id}">${opt([['resumo', 'Salário × Gastos × Reserva'], ['cats', 'Por categoria']], g.metric)}</select>` : ''}</div>
-    <div class="row"><label>De <select data-f="gfrom" data-id="${g.id}">${opt(mo, g.from)}</select></label><label>até <select data-f="gto" data-id="${g.id}">${opt(mo, g.to)}</select></label>
+    <select data-f="gtype" data-id="${g.id}">${opt([['bar', 'Barras'], ['line', 'Linhas'], ['hbar', 'Ranking (barras horizontais)'], ['radar', 'Radar'], ['donut', 'Rosca'], ['pie', 'Pizza'], ['compare', 'Comparativo (2 meses)']], g.type)}</select>
+    ${!['donut', 'pie', 'hbar', 'radar', 'compare'].includes(g.type) ? `<select data-f="gmetric" data-id="${g.id}">${opt([['resumo', 'Salário × Gastos × Reserva'], ['cats', 'Por categoria']], g.metric)}</select>` : ''}</div>
+    <div class="row">${g.type === 'compare' ? `<label>Mês A <select data-f="gm1" data-id="${g.id}">${opt(mo, cmpM(g)[0])}</select></label><label>Mês B <select data-f="gm2" data-id="${g.id}">${opt(mo, cmpM(g)[1])}</select></label>` : `<label>De <select data-f="gfrom" data-id="${g.id}">${opt(mo, g.from)}</select></label><label>até <select data-f="gto" data-id="${g.id}">${opt(mo, g.to)}</select></label>`}
     <label><input type="checkbox" data-f="gwide" data-id="${g.id}" ${g.wide ? 'checked' : ''}> Largura total</label>${['donut', 'pie'].includes(g.type) ? `<label>Rótulos <select data-f="glbl" data-id="${g.id}">${opt([['', 'Nenhum'], ['pct', 'Porcentagem'], ['val', 'Valor']], g.lbl || '')}</select></label>` : ''}</div>
-    ${['donut', 'pie', 'hbar', 'radar'].includes(g.type) || g.metric === 'cats' ? `<div class="row">${S.cats.map(k => `<label class="chip"><input type="checkbox" data-f="gcat" data-id="${g.id}" data-c="${k.id}" ${g.cats.includes(k.id) ? 'checked' : ''}><i style="background:${k.color}"></i>${esc(k.name)}</label>`).join('')}</div><small>Nenhuma categoria marcada = todas, exceto as de reserva.</small>` : ''}
+    ${['donut', 'pie', 'hbar', 'radar', 'compare'].includes(g.type) || g.metric === 'cats' ? `<div class="row">${S.cats.map(k => `<label class="chip"><input type="checkbox" data-f="gcat" data-id="${g.id}" data-c="${k.id}" ${g.cats.includes(k.id) ? 'checked' : ''}><i style="background:${k.color}"></i>${esc(k.name)}</label>`).join('')}</div><small>Nenhuma categoria marcada = todas, exceto as de reserva.</small>` : ''}
     <div class="row" style="margin:10px 0 0"><button class="x" data-act="gdel" data-id="${g.id}">🗑 Remover gráfico</button></div></div>`;
   const card = g => `<div class="card gc ${g.wide ? 'wide' : ''}" data-id="${g.id}"><div class="gh"><span class="grip" draggable="true" title="Arraste para mover">⠿</span><h2>${esc(g.title)}</h2>
     <button class="x" data-act="gup" data-id="${g.id}" title="Mover para cima">▲</button><button class="x" data-act="gdn" data-id="${g.id}" title="Mover para baixo">▼</button><button class="x" data-ui="gedit" data-id="${g.id}" title="Configurar">⚙</button></div>
-    ${dedit === g.id ? panel(g) : ''}<div class="chart"><canvas id="ch_${g.id}"></canvas></div></div>`;
+    ${dedit === g.id ? panel(g) : ''}<div class="chart"><canvas id="ch_${g.id}"></canvas></div>${g.type === 'compare' ? cmpSum(g) : ''}</div>`;
   return `<h1>Dashboard</h1><div class="grid">${kpi('Salário no ano', t('saldo'))}${kpi('Gastos no ano', t('g'))}${kpi('Reservado em ' + YR, t('sav'))}${kpi('Reserva total', resTot)}${kpi('Média mensal de gastos', act.length ? t('g') / act.length : 0)}${kpi('Disponível no ano', t('disp'), sgn(t('disp')))}</div>
   <div class="bar"><span style="color:var(--mut)">Arraste ⠿ ou use ▲▼ para reordenar · ⚙ para editar e filtrar</span><button class="b" data-act="gadd">+ Gráfico</button></div>
   <div class="charts">${S.dash.map(card).join('')}</div>`;
@@ -244,12 +266,14 @@ function mes() {
   const pk = (l, act, arr, f) => `<div class="gs">${arr.length ? `<div><button class="x" data-act="${act}"><b>Todas</b> (${arr.length})</button></div>` + arr.map(x => `<div><button class="x" data-act="${act}" data-id="${x.id}">+ ${f(x)}</button></div>`).join('') : `<small>${l}</small>`}</div>`;
   const ppanel = pk('Nenhuma parcela pendente do mês anterior.', 'pullprev', ppl, x => `${esc(x.desc)} · ${brl(x.valor)} · ${esc(x.pag)}`);
   const spanel = pk('Nada pendente na simulação (só itens marcados em "Usar").', 'pullsim', spl, x => `${esc(x.desc)} · ${brl(x.valor)}`);
+  const gpl = pm ? pm.tx.filter(x => (!x.from || /^(tx|sim):/.test(x.from)) && Number(x.valor) > 0 && !m.tx.some(y => y.from === 'tx:' + x.id)) : [];
+  const gpanel = pk('Nenhum gasto pendente do mês anterior.', 'pullgasto', gpl, x => `${esc(x.desc || '—')} · ${brl(x.valor)} · ${esc(cat(x.cat)?.name || '—')}`);
   return `<h1>${MES[mi]} ${YR}</h1>${bud.some(x => x.pc >= 80) ? `<div class="ban"><span>⚠ ${bud.filter(x => x.pc >= 80).map(x => `<b>${esc(x.k.name)}</b> ${x.pc >= 100 ? 'passou do limite' : 'está em ' + x.pc.toFixed(0) + '% do limite'} (${brl(x.sp)} de ${brl(x.k.limite)})`).join(' · ')}</span></div>` : ''}
   <div class="row top"><div class="row" style="margin:0">${rc}</div><div class="seg">${[['mensal', 'Mensal'], ['quinzenal', 'Quinzenal'], ['semanal', 'Semanal']].map(([k, l]) => `<button data-act="modo" data-m="${k}" class="${md === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   <div class="grid">${kpi('Saldo inicial', c.saldo)}${kpi('Gastos do mês', c.g)}${kpi('Disponível', c.disp, sgn(c.disp))}${kpi('Reservado', c.sav)}${kpi('Parcelas a pagar mês seguinte', aPagar, 'warn')}</div>
   <div class="cols"><div class="card"><h2>Despesas do mês</h2>
-  <div><button class="x" data-ui="pp">${ppick ? '✕ Fechar' : '+ Puxar parcelas mês anterior'}</button><button class="x" data-ui="ps">${spick ? '✕ Fechar' : '+ Puxar simulação'}</button></div>${ppick ? ppanel : ''}${spick ? spanel : ''}
-  <div class="row"><input id="nd" type="date" value="${new Date().toISOString().slice(0, 10)}"><input id="nv" type="number" step="0.01" placeholder="Valor" style="width:110px"><select id="np">${popt}</select><select id="nc">${copt}</select><input id="ni" placeholder="Descrição" style="flex:1;min-width:140px"><button class="b" data-act="addtx">Adicionar</button></div>
+  <div><button class="x" data-ui="pp">${ppick ? '✕ Fechar' : '+ Puxar parcelas mês anterior'}</button><button class="x" data-ui="ps">${spick ? '✕ Fechar' : '+ Puxar simulação'}</button><button class="x" data-ui="pg">${gpick ? '✕ Fechar' : '+ Puxar gasto do mês anterior'}</button></div>${ppick ? ppanel : ''}${spick ? spanel : ''}${gpick ? gpanel : ''}
+  <div class="row"><input id="nd" type="date" value="${todayStr()}"><input id="nv" type="number" step="0.01" placeholder="Valor" style="width:110px"><select id="np">${popt}</select><select id="nc">${copt}</select><input id="ni" placeholder="Descrição" style="flex:1;min-width:140px"><button class="b" data-act="addtx">Adicionar</button></div>
   <div class="scroll"><table><tr><th>Data</th><th class="n">Valor</th><th>Pagamento</th><th>Categoria</th><th>Descrição</th><th></th></tr>${rows}</table></div></div>
   <div><div class="card" style="margin-bottom:14px"><div class="gh"><h2>Por categoria${cmpOn ? ' · vs média' : ''}</h2><button class="ibtn ${cmpOn ? 'on' : ''}" data-ui="cmp" title="Comparar com a média dos outros meses">i</button></div>${cmpOn ? `<div class="cmpl">${cmpHtml}</div>` : `<div class="chart" style="height:290px"><canvas id="cm"></canvas></div>`}</div>
   ${budCard}<div class="card"><h2>Próximo mês · parcelas</h2>
@@ -263,7 +287,7 @@ function cg() {
   const row = (l, f, cls = '', dot = '') => { const v = MES.map((_, i) => f(i)), nz = v.filter(x => x); return `<tr class="${cls}"><td>${dot}${esc(l)}</td>${v.map(x => `<td class="n">${x ? brl(x) : '–'}</td>`).join('')}<td class="n"><b>${brl(sum(v, x => x))}</b></td><td class="n" style="color:var(--mut)">${brl(nz.length ? sum(nz, x => x) / nz.length : 0)}</td></tr>`; };
   return `<h1>Controle Geral</h1><div class="card scroll vs"><table class="cgt"><tr><th>Resumo</th>${MES.map(m => `<th class="n">${m.slice(0, 3)}</th>`).join('')}<th class="n">Total</th><th class="n" title="Média dos meses com valor">Média/mês</th></tr>
   ${row('Salário', i => calc(i).saldo)}${row('Gastos', i => calc(i).g)}${row('Reserva', i => calc(i).sav)}${row('Disponível', i => calc(i).disp, 'sum')}
-  <tr class="h"><td colspan="15">GASTOS POR CATEGORIA</td></tr>
+  <tr class="h"><td colspan="15"><span class="sl">GASTOS POR CATEGORIA</span></td></tr>
   ${S.cats.map(c => row(c.name, i => catMonth(c, i), '', `<span class="tag" style="background:${c.color};margin-right:8px">&nbsp;</span>`)).join('')}
   ${row('Total saídas', i => calc(i).tot, 'sum')}</table></div>`;
 }
@@ -276,26 +300,27 @@ function res() {
     options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => brl(c.parsed.y) } } }, scales: { y: { ticks: { callback: v => brl(v) } } } } }));
   const rows = r.saidas.map(x => `<tr><td>${x.date ? x.date.split('-').reverse().join('/') : ''}</td><td class="n">${brl(x.valor)}</td><td>${esc(x.desc)}</td><td><button class="x" data-act="delres" data-id="${x.id}">✕</button></td></tr>`).join('');
   const xr = r.extras.filter(e => e.y === YR).sort((p, q) => p.m - q.m).map(e => `<tr><td>${MES[e.m]}</td><td class="n">${brl(e.valor)}</td><td>${esc(e.desc)}</td><td><button class="x" data-act="delextra" data-id="${e.id}">✕</button></td></tr>`).join('');
-  const extraCard = `<div class="card" style="margin-bottom:14px"><h2>Adição extra</h2><div class="row"><select id="xm">${MES.map((m, i) => `<option value="${i}" ${i === Math.max(0, ACTM()) ? 'selected' : ''}>${m}</option>`).join('')}</select><input id="xv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="xn" placeholder="Descrição" style="flex:1;min-width:100px"><button class="b" data-act="addextra">Adicionar</button></div>
+  const extraCard = `<div class="card" style="margin-bottom:14px"><h2 class="hg">Adição extra</h2><div class="row"><select id="xm">${MES.map((m, i) => `<option value="${i}" ${i === Math.max(0, ACTM()) ? 'selected' : ''}>${m}</option>`).join('')}</select><input id="xv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="xn" placeholder="Descrição" style="flex:1;min-width:100px"><button class="b" data-act="addextra">Adicionar</button></div>
   <div class="scroll"><table><tr><th>Mês</th><th class="n">Valor</th><th>Descrição</th><th></th></tr>${xr}</table></div></div>`;
   return `<h1>Reserva</h1><div class="grid">
   <div class="card kpi"><span>Saldo inicial (R$)</span><input type="number" step="0.01" data-f="rinicial" value="${r.inicial || ''}" style="width:100%;margin-top:6px;font-size:18px;font-weight:700"></div>
   ${kpi('Guardado em ' + YR, tot)}${kpi('Saídas da reserva', sai, 'neg')}${kpi('Total atual', (+r.inicial || 0) + carry() + tot - sai, 'pos')}</div>
   <div class="cols"><div class="card"><h2>Reserva acumulada · passe o mouse nos pontos</h2><div class="chart"><canvas id="cr"></canvas></div></div>
-  <div>${extraCard}<div class="card"><h2>Saídas da reserva</h2><div class="row"><input id="rd" type="date"><input id="rv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="rn" placeholder="Descrição" style="flex:1;min-width:100px"><button class="b" data-act="addres">Adicionar</button></div>
+  <div>${extraCard}<div class="card"><h2 class="hr">Saídas da reserva</h2><div class="row"><input id="rd" type="date"><input id="rv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="rn" placeholder="Descrição" style="flex:1;min-width:100px"><button class="b" data-act="addres">Adicionar</button></div>
   <div class="scroll"><table><tr><th>Data</th><th class="n">Valor</th><th>Descrição</th><th></th></tr>${rows}</table></div></div></div></div>`;
 }
 
 function sim() {
   const s = S.sim, prev = sum(s.itens.filter(x => x.on !== false), x => x.valor), sobra = (+s.entrada || 0) - prev;
   const rows = s.itens.map(x => `<tr><td><input type="checkbox" data-f="son" data-id="${x.id}" ${x.on !== false ? 'checked' : ''}></td><td class="w" data-e="sim:desc:${x.id}">${esc(x.desc)}</td><td class="n" data-e="sim:valor:${x.id}">${brl(x.valor)}</td><td><button class="x" data-act="delsim" data-id="${x.id}">✕</button></td></tr>`).join('');
+  const sgpanel = `<div class="gs"><div class="row"><label>Mês <select id="sgm">${[2026, 2027].flatMap(y => MES.map((n, i) => `<option value="${y}:${i}" ${y === YR && i === (simMi ?? mi) ? 'selected' : ''}>${n} ${y}</option>`)).join('')}</select></label><button class="b" data-act="simgasto">Puxar gastos</button></div><small>Traz os gastos lançados nesse mês (reservas ficam de fora). O que já foi puxado não duplica.</small></div>`;
   post = () => donut('#cs', [{ n: 'Gastos previstos', c: '#f43f5e', v: prev }, { n: 'Disponível', c: '#22c55e', v: Math.max(sobra, 0) }].filter(x => x.v > 0), 'pct');
   return `<div class="bar"><h1 style="margin:0">Simulação</h1><select class="mbtn" data-f="simmes">${MES.map((n, i) => `<option value="${i}" ${i === (simMi ?? mi) ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="grid">
   <div class="card kpi"><span>Entrada prevista [salário] (R$)</span><input type="number" step="0.01" data-f="sentrada" value="${s.entrada || ''}" style="width:100%;margin-top:6px;font-size:18px;font-weight:700"></div>
   ${kpi('Gastos previstos', prev)}${kpi('Sobra prevista', sobra, sgn(sobra))}</div>
   <div class="simg"><div class="card"><h2>Contas e gastos previstos</h2>
   <div class="row"><input id="sd" placeholder="Descrição" style="flex:1;min-width:160px"><input id="sv" type="number" step="0.01" placeholder="Valor" style="width:110px"><button class="b" data-act="addsim">Adicionar</button>
-  <button class="x" data-act="simparc">+ Trazer parcelas de ${MES[simMi ?? mi]}</button><button class="x" data-act="simclear">Limpar tudo</button></div>
+  <button class="x" data-act="simparc">+ Trazer parcelas de ${MES[simMi ?? mi]}</button><button class="x" data-ui="sg">${sgpick ? '✕ Fechar' : '+ Puxar gastos do mês'}</button><button class="x" data-act="simclear">Limpar tudo</button></div>${sgpick ? sgpanel : ''}
   <div class="scroll"><table class="simt"><tr><th>Usar</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>${rows}</table></div></div>
   <div class="card"><h2>Gastos × Disponível${sobra < 0 ? ' · gastos acima da entrada' : ''}</h2><div class="chart" style="height:320px"><canvas id="cs"></canvas></div></div></div>`;
 }
@@ -540,7 +565,7 @@ document.addEventListener('click', e => { const td = e.target.closest('td[data-e
 addEventListener('scroll', e => { if (!e.target.closest?.('#cmenu')) cmClose(); }, true);
 
 function render() {
-  charts.forEach(c => c.destroy()); charts = []; post = null; side(); document.body.classList.toggle('lock', !!(fb && !user));
+  charts.forEach(c => c.destroy()); charts = []; post = null; side(); document.body.classList.toggle('lock', !!(fb && !user)); document.body.classList.toggle('priv', PRIV); { const q = $('#qkf'); if (q) q.hidden = !!((fb && !user) || viewing); }
   if (fb && !user) { $('#main').innerHTML = loginV(); return; }
   if (viewing && view === 'share') view = 'home';
   $('#main').innerHTML = (viewing ? ban() : '') + { home, dash, mes, cg, res, sim, notes: notesV, cats: catsV, share: shareV, parc: parcV, plan: planV }[view]();
@@ -577,7 +602,7 @@ const ACT = {
     pform = false;
   },
   pullsim(d0) {
-    const m = M(mi), p2 = n => String(n).padStart(2, '0'), t = new Date(), d = t.getMonth() === mi && t.getFullYear() === YR ? `${YR}-${p2(mi + 1)}-${p2(t.getDate())}` : `${YR}-${p2(mi + 1)}-01`;
+    const m = M(mi), d = todayStr();
     const ct = S.cats.find(c => c.name === 'Outros') || S.cats.find(c => !c.saving), pg = S.pags.includes('PIX') ? 'PIX' : S.pags[0];
     const novos = S.sim.itens.filter(x => x.on !== false && (!d0?.id || x.id === d0.id) && !m.tx.some(y => y.from === 'sim:' + x.id));
     if (!novos.length) return alert(S.sim.itens.length ? 'Os itens marcados da simulação já foram puxados.' : 'A simulação está vazia.');
@@ -586,10 +611,25 @@ const ACT = {
   },
   pullprev(d0) {
     if (mi === 0 && YR === 2026) return alert('Não há mês anterior.');
-    const m = M(mi), pv = (mi > 0 ? M(mi - 1) : MY(2026, 11)).inst, ct = S.cats.find(c => c.name === 'Parcelados') || S.cats.find(c => !c.saving), p2 = n => String(n).padStart(2, '0'), t = new Date();
-    const d = t.getMonth() === mi && t.getFullYear() === YR ? `${t.getFullYear()}-${p2(mi + 1)}-${p2(t.getDate())}` : `${YR}-${p2(mi + 1)}-01`, novos = pv.filter(x => (!d0?.id || x.id === d0.id) && !m.tx.some(y => y.from === x.id));
+    const m = M(mi), pv = (mi > 0 ? M(mi - 1) : MY(2026, 11)).inst, ct = S.cats.find(c => c.name === 'Parcelados') || S.cats.find(c => !c.saving);
+    const d = todayStr(), novos = pv.filter(x => (!d0?.id || x.id === d0.id) && !m.tx.some(y => y.from === x.id));
     if (!novos.length) return alert(pv.length ? 'As parcelas do mês anterior já foram puxadas.' : 'O mês anterior não tem parcelas planejadas.');
     novos.forEach(x => m.tx.push({ id: uid(), date: d, valor: x.valor, pag: x.pag, cat: ct?.id, desc: x.desc, from: x.id })); if (!d0?.id) ppick = false;
+  },
+  pullgasto(d0) {
+    if (mi === 0 && YR === 2026) return alert('Não há mês anterior.');
+    const m = M(mi), pv = (mi > 0 ? M(mi - 1) : MY(2026, 11)).tx.filter(x => (!x.from || /^(tx|sim):/.test(x.from)) && Number(x.valor) > 0), d = todayStr();
+    const novos = pv.filter(x => (!d0?.id || x.id === d0.id) && !m.tx.some(y => y.from === 'tx:' + x.id));
+    if (!novos.length) return alert(pv.length ? 'Os gastos do mês anterior já foram puxados.' : 'O mês anterior não tem gastos lançados.');
+    novos.forEach(x => m.tx.push({ id: uid(), date: d, valor: +x.valor, pag: x.pag, cat: x.cat, desc: x.desc, from: 'tx:' + x.id }));
+    if (!d0?.id) gpick = false;
+  },
+  simgasto() {
+    const [y, i] = (val('#sgm') || '').split(':').map(Number); if (!(y >= 2026 && i >= 0 && i < 12)) return;
+    const src = MY(y, i).tx.filter(x => !cat(x.cat)?.saving && Number(x.valor) > 0), novos = src.filter(x => !S.sim.itens.some(q => q.from === 'mx:' + x.id));
+    if (!novos.length) return alert(src.length ? 'Esses gastos já foram puxados para a simulação.' : `${MES[i]} ${y} não tem gastos lançados.`);
+    novos.forEach(x => S.sim.itens.push({ id: uid(), desc: x.desc || cat(x.cat)?.name || 'Gasto', valor: +x.valor, on: true, from: 'mx:' + x.id }));
+    sgpick = false;
   },
   addextra() { const v = +val('#xv'); if (v) S.res.extras.push({ id: uid(), y: YR, m: +val('#xm'), valor: v, desc: val('#xn') || '' }); },
   delextra(d) { S.res.extras = S.res.extras.filter(x => x.id !== d.id); },
@@ -641,7 +681,7 @@ const ACT = {
   }
 };
 const goto = v => { if (v === 'mes') { open = true; mi = Math.max(0, ACTM()); } view = v; if (v === 'share' && user) loadShared().then(render); };
-const UI = { go: d => goto(d.v), gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; }, ps: () => { spick = !spick; ppick = false; },
+const UI = { go: d => goto(d.v), gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
   pdot: d => { const a = plan.marc, m = +d.m, i = a.indexOf(m); i < 0 ? a.push(m) : a.splice(i, 1); },
   plnew: () => { plan = newPlan(); },
   cmp: () => { cmpOn = !cmpOn; },
@@ -685,12 +725,15 @@ $('#main').onchange = e => {
   else if (f === 'gmetric') g.metric = t.value;
   else if (f === 'gfrom') { g.from = +t.value; g.to = Math.max(g.to, g.from); }
   else if (f === 'gto') { g.to = +t.value; g.from = Math.min(g.from, g.to); }
+  else if (f === 'gm1') g.m1 = +t.value;
+  else if (f === 'gm2') g.m2 = +t.value;
   else if (f === 'gwide') g.wide = +t.checked;
   else if (f === 'gcat') g.cats = t.checked ? [...g.cats, t.dataset.c] : g.cats.filter(x => x !== t.dataset.c);
   save(); render();
 };
 $('#nav').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.priv) { PRIV = !PRIV; localStorage.setItem('fin_priv', PRIV ? '1' : '0'); render(); return; }
   if (b.dataset.m !== undefined) { mi = +b.dataset.m; view = 'mes'; }
   else if (b.dataset.t) { open = !open; if (open) view = 'mes'; }
   else view = b.dataset.v;
@@ -743,6 +786,108 @@ $('#main').oninput = e => {
   if (!p) return;
   if (t.dataset.f === 'ccolor') p.style.background = t.value; else if (t.dataset.f === 'cname') p.textContent = t.value || '—';
 };
+// ---------- lançamento rápido por texto ----------
+const nz = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const STOP = new Set(['de', 'do', 'da', 'no', 'na', 'com', 'em', 'para', 'pra', 'por', 'pelo', 'pela', 'o', 'a', 'um', 'uma', 'paguei', 'gastei', 'comprei', 'foi', 'deu', 'reais', 'real', 'e', 'via', 'pago', 'paga']);
+const PREP = new Set(['no', 'na', 'com', 'via', 'em', 'pelo', 'pela', 'de', 'por', 'pago', 'paga']);
+const ALIAS = [['credito', ['cartao', 'de', 'credito']], ['debito', ['cartao', 'de', 'debito']], ['credito', ['cartao', 'credito']], ['debito', ['cartao', 'debito']],
+  ['credito', ['credito']], ['credito', ['cred']], ['credito', ['cc']], ['debito', ['debito']], ['debito', ['deb']], ['pix', ['pix']],
+  ['dinheiro', ['dinheiro']], ['dinheiro', ['especie']], ['dinheiro', ['cash']], ['transfer', ['transferencia']], ['transfer', ['transf']], ['transfer', ['ted']], ['transfer', ['doc']],
+  ['boleto', ['boleto']], ['credito', ['cartao']]];
+const DICT = { transporte: 'uber 99 taxi onibus metro gasolina combustivel estacionamento pedagio passagem trem bilhete', alimentacao: 'mercado supermercado ifood restaurante lanche almoco jantar cafe padaria pizza hamburguer acai sorvete feira marmita comida',
+  lazer: 'cinema netflix spotify bar balada show jogo steam festa streaming ingresso teatro', vestuario: 'roupa camisa camiseta tenis sapato calca vestido bermuda jaqueta meia',
+  contas: 'luz agua internet aluguel condominio claro vivo tim telefone gas energia celular', saude: 'farmacia remedio medico consulta dentista exame' };
+const WD = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 };
+const NUM = /^(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)$/;
+const toNum = t => /,/.test(t) ? parseFloat(t.replace(/\./g, '').replace(',', '.')) : /^\d{1,3}(\.\d{3})+$/.test(t) ? parseFloat(t.replace(/\./g, '')) : parseFloat(t);
+const p2 = n => String(n).padStart(2, '0');
+const dstr = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const dim = (y, m) => new Date(y, m, 0).getDate();
+function histScore(words) {
+  const sc = {}, ps = {};
+  [S.months, S.m27 || {}].forEach(ms => Object.values(ms).forEach(m => (m.tx || []).forEach(x => {
+    const ws = nz(x.desc).split(/\s+/); const hit = words.filter(w => ws.includes(w)).length;
+    if (hit) { sc[x.cat] = (sc[x.cat] || 0) + hit; ps[x.pag] = (ps[x.pag] || 0) + hit; }
+  })));
+  const top = o => Object.entries(o).sort((p, q) => q[1] - p[1])[0]?.[0];
+  return { cat: top(sc), pag: top(ps) };
+}
+function qparse(raw) {
+  const tk = String(raw || '').trim().split(/\s+/).filter(Boolean), n = tk.map(w => nz(w).replace(/[.,;:!?()]+$/, '').replace(/^\(+/, '')), used = new Set(), now = new Date();
+  const free = i => i >= 0 && i < tk.length && !used.has(i), use = (a, b = a) => { for (let i = a; i <= b; i++) used.add(i); };
+  let date = null, pag = null, cid = null, valor = null;
+  // data
+  for (let i = 0; i < tk.length && !date; i++) {
+    if (!free(i)) continue; const w = n[i]; let m;
+    if (w === 'hoje') { date = dstr(now); use(i); }
+    else if (w === 'ontem' || w === 'anteontem' || w === 'amanha') { const d = new Date(now); d.setDate(d.getDate() + (w === 'ontem' ? -1 : w === 'anteontem' ? -2 : 1)); date = dstr(d); use(i); }
+    else if (w === 'dia' && free(i + 1) && /^\d{1,2}$/.test(n[i + 1]) && +n[i + 1] >= 1 && +n[i + 1] <= dim(now.getFullYear(), now.getMonth() + 1)) { date = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(+n[i + 1])}`; use(i, i + 1); }
+    else if ((m = w.match(/^(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?$/)) && +m[2] >= 1 && +m[2] <= 12) {
+      const y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : now.getFullYear();
+      if (+m[1] >= 1 && +m[1] <= dim(y, +m[2])) { date = `${y}-${p2(+m[2])}-${p2(+m[1])}`; use(i); }
+    } else if (WD[w.replace(/-feira$/, '')] !== undefined) {
+      const d = new Date(now); d.setDate(d.getDate() - ((now.getDay() - WD[w.replace(/-feira$/, '')] + 7) % 7)); date = dstr(d); use(i);
+      if (free(i + 1) && /^(passad[oa]|feira)$/.test(n[i + 1])) use(i + 1);
+    }
+  }
+  // pagamento: nomes cadastrados primeiro, depois apelidos (pix, crédito, débito, dinheiro...)
+  const hit = (seq, i) => seq.every((w, k) => free(i + k) && n[i + k] === w);
+  const takePrep = i => { if (free(i - 1) && PREP.has(n[i - 1])) use(i - 1); };
+  for (const p of S.pags) { const pt = nz(p).split(/\s+/).filter(Boolean); for (let i = 0; i < tk.length && !pag; i++) if (pt.length && hit(pt, i)) { pag = p; takePrep(i); use(i, i + pt.length - 1); } }
+  if (!pag) for (let i = 0; i < tk.length && !pag; i++) for (const [kind, seq] of [...ALIAS].sort((a, b) => b[1].length - a[1].length)) {
+    const real = S.pags.find(p => nz(p).includes(kind)); if (real && hit(seq, i)) { pag = real; takePrep(i); use(i, i + seq.length - 1); break; }
+  }
+  // valor
+  const cands = [];
+  for (let i = 0; i < tk.length; i++) {
+    if (!free(i)) continue; const w = n[i];
+    if ((w === 'r$' || w === 'rs') && free(i + 1) && NUM.test(n[i + 1])) cands.push({ i, j: i + 1, v: n[i + 1], mk: true });
+    else { const s2 = w.replace(/^r\$/, ''); if (NUM.test(s2)) cands.push({ i, j: i, v: s2, mk: w.startsWith('r$') || /^(reais|real|conto|contos|pila|pilas)$/.test(n[i + 1] || '') }); }
+  }
+  const c = cands.find(x => x.mk) || cands[cands.length - 1];
+  if (c) { valor = toNum(c.v); use(c.i, c.j); if (free(c.j + 1) && /^(reais|real|conto|contos|pila|pilas)$/.test(n[c.j + 1])) use(c.j + 1); }
+  // categoria: nome citado > histórico > palavras comuns > padrão
+  for (let i = 0; i < tk.length && !cid; i++) { if (!free(i)) continue; const k = S.cats.find(x => nz(x.name) === n[i]); if (k) { cid = k.id; use(i); } }
+  const rest = tk.map((w, i) => i).filter(i => free(i)), words = rest.map(i => n[i]).filter(w => w.length >= 3 && !STOP.has(w));
+  const h = histScore(words);
+  if (!cid && h.cat && cat(h.cat)) cid = h.cat;
+  if (!cid) for (const [key, list] of Object.entries(DICT)) { if (words.some(w => list.split(' ').includes(w))) { const k = S.cats.find(x => nz(x.name).startsWith(key)); if (k) { cid = k.id; break; } } }
+  if (!cid) cid = (S.cats.find(x => nz(x.name) === 'outros') || S.cats.find(x => !x.saving) || S.cats[0])?.id;
+  if (!pag) pag = (h.pag && S.pags.includes(h.pag)) ? h.pag : (S.pags.find(p => nz(p) === 'pix') || S.pags[0]);
+  let d = rest.slice(); while (d.length && STOP.has(n[d[0]])) d.shift(); while (d.length && STOP.has(n[d[d.length - 1]])) d.pop();
+  let desc = d.map(i => tk[i]).join(' '); desc = desc ? desc[0].toUpperCase() + desc.slice(1) : (cat(cid)?.name || '');
+  return { valor, desc: raw && String(raw).trim() ? desc : '', pag, cat: cid, date: date || dstr(now) };
+}
+const qEl = id => document.getElementById(id);
+function toast(t) { const e = qEl('qktoast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 3500); }
+document.body.insertAdjacentHTML('beforeend', `<button id="qkf" aria-label="Lançamento rápido" title="Lançamento rápido (atalho: tecla /)">⚡</button>
+<div id="qkm" hidden><div class="qb"><div class="bar"><h2 class="hg" style="margin:0">⚡ Lançamento rápido</h2><button class="x" id="qkx" aria-label="Fechar">✕</button></div>
+<input id="qkt" autocomplete="off" placeholder="Ex.: Uber 25 pix · pix mercado 150 ontem · almoço 32,50 crédito dia 12">
+<small class="qh">Entendo valor, descrição, pagamento (PIX, crédito, débito, dinheiro…), data (hoje, ontem, dia 12, 12/11, sábado) e a categoria pelo seu histórico. Revise os campos antes de adicionar.</small>
+<div class="qg"><label>Data<input id="qkd" type="date"></label><label>Valor<input id="qkv" type="number" step="0.01"></label><label class="qw">Descrição<input id="qkn"></label><label>Pagamento<select id="qkg"></select></label><label>Categoria<select id="qkc"></select></label></div>
+<div class="row" style="margin:12px 0 0"><button class="b" id="qka">Adicionar</button><button class="x" id="qkcl">Cancelar</button></div></div></div><div id="qktoast" hidden></div>`);
+function qFill() {
+  const r = qparse(qEl('qkt').value);
+  qEl('qkd').value = r.date; qEl('qkv').value = r.valor ?? ''; qEl('qkn').value = r.desc;
+  if (r.pag) qEl('qkg').value = r.pag; if (r.cat) qEl('qkc').value = r.cat;
+}
+function qOpen() {
+  if (viewing || (fb && !user)) return;
+  qEl('qkg').innerHTML = S.pags.map(p => `<option>${esc(p)}</option>`).join('');
+  qEl('qkc').innerHTML = S.cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  qEl('qkt').value = ''; qFill(); qEl('qkm').hidden = false; setTimeout(() => qEl('qkt').focus(), 30);
+}
+const qClose = () => { qEl('qkm').hidden = true; };
+function qAdd() {
+  const v = +qEl('qkv').value; if (!(v > 0)) return alert('Não encontrei o valor. Ex.: "Uber 25 pix".');
+  const date = qEl('qkd').value || todayStr(), y = +date.slice(0, 4), m = +date.slice(5, 7) - 1;
+  (y === 2026 || y === 2027 ? MY(y, m) : M(mi)).tx.push({ id: uid(), date, valor: v, pag: qEl('qkg').value, cat: qEl('qkc').value, desc: qEl('qkn').value.trim() });
+  save(); qClose(); render(); toast(`Adicionado em ${MES[m]}: ${brl(v)} · ${qEl('qkn').value.trim() || cat(qEl('qkc').value)?.name || ''}`);
+}
+qEl('qkf').onclick = qOpen; qEl('qkx').onclick = qClose; qEl('qkcl').onclick = qClose; qEl('qka').onclick = qAdd; qEl('qkt').oninput = qFill;
+qEl('qkm').onclick = e => { if (e.target.id === 'qkm') qClose(); };
+qEl('qkm').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); qAdd(); } else if (e.key === 'Escape') qClose(); };
+document.addEventListener('keydown', e => { const a = document.activeElement; if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.isContentEditable && !e.ctrlKey && !e.metaKey) { e.preventDefault(); qOpen(); } });
 Chart.defaults.color = '#8a8a8a';
 Chart.defaults.borderColor = '#262626';
 render();
