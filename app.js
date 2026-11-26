@@ -38,10 +38,11 @@ const fixCards = s => {
   s.cards = (s.cards || []).map(c => typeof c === 'string' ? { name: c, color: (BANKS.find(b => b[0].toLowerCase() === c.toLowerCase()) || [0, '#94a3b8'])[1] } : c);
   if (!s.cardsInit) { BANKS.forEach(([name, color]) => { if (!s.cards.some(c => c.name.toLowerCase() === name.toLowerCase())) s.cards.push({ name, color }); }); s.cardsInit = true; }
 };
-const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []; s.shareLabels ??= {}; s.months ??= {}; s.m27 ??= {}; s.plans ??= []; s.parcCard ??= {}; fixCards(s); s.res ??= { inicial: 0, saidas: [] }; s.res.extras ??= []; s.sim ??= { entrada: 0, itens: [] }; s.notes ??= { html: '', vals: [] }; s.notes.vals ??= []; return s; };
+const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []; s.shareLabels ??= {}; s.months ??= {}; s.m27 ??= {}; s.plans ??= []; s.parcCard ??= {}; fixCards(s); s.res ??= { inicial: 0, saidas: [] }; s.res.extras ??= []; s.sim ??= { entrada: 0, itens: [] }; s.notes ??= { html: '', vals: [] }; s.notes.vals ??= []; s.subs ??= [];
+  if (!s.subsMig) { s.notes.vals.forEach(v => { const dm = String(v.dia || '').match(/\d{1,2}/); s.subs.push({ id: v.id || uid(), tipo: 'ben', nome: v.desc, valor: +v.valor || 0, dia: dm ? +dm[0] : '', cat: '', pag: '', ativo: true, nota: v.dia || '' }); }); s.notes.vals = []; s.subsMig = true; } return s; };
 
 let S = fix(JSON.parse(localStorage.getItem('fin26') || 'null') || DEF());
-let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
+let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, subM = null, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
 const M = i => MY(YR, i);
 const cat = id => S.cats.find(c => c.id === id);
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
@@ -125,8 +126,7 @@ function side() {
   $('#nav').innerHTML = it('home', 'Início', '🏠') + it('dash', 'Dashboard', '📊') +
     `<button data-t="1" class="${view === 'mes' ? 'on' : ''}">🗓️ <span>Mês</span><i>${open ? '▾' : '▸'}</i></button>` +
     (open ? `<div class="sub">${MES.map((n, i) => `<button data-m="${i}" class="${view === 'mes' && mi === i ? 'on' : ''} ${i === ACTM() ? 'now' : ''}">${n}</button>`).join('')}</div>` : '') +
-    it('cg', 'Controle Geral', '📋') + it('res', 'Reserva', '💰') + it('sim', 'Simulação', '🧮') + it('notes', 'Anotações', '📝') + it('parc', 'Parcelamentos', '📆') + it('plan', 'Planejamento', '🎯') + it('cats', 'Categorias', '🏷️') + (viewing ? '' : it('share', 'Compartilhar', '🤝')) +
-    `<button data-priv="1" class="${PRIV ? 'on' : ''}" title="Ocultar ou mostrar os valores">${PRIV ? '🙈' : '👁️'} <span>${PRIV ? 'Mostrar valores' : 'Ocultar valores'}</span></button>`;
+    it('cg', 'Controle Geral', '📋') + it('res', 'Reserva', '💰') + it('sim', 'Simulação', '🧮') + it('notes', 'Anotações', '📝') + it('parc', 'Parcelamentos', '📆') + it('subs', 'Assinaturas e benefícios', '🔁') + it('plan', 'Planejamento', '🎯') + it('cats', 'Categorias', '🏷️') + (viewing ? '' : it('share', 'Compartilhar', '🤝'));
 }
 
 // ---------- telas ----------
@@ -224,8 +224,9 @@ const budAlerts = () => {
 };
 function home() {
   const T = [['dash', '📊', 'Dashboard', 'O ano em gráficos que você monta e filtra.'], ['mes', '🗓️', 'Mês', 'Gastos, saldo e parcelas do mês.'], ['cg', '📋', 'Controle Geral', 'Todos os meses lado a lado, por categoria.'],
-    ['res', '💰', 'Reserva', 'Quanto você guardou e o que já saiu.'], ['sim', '🧮', 'Simulação', 'Teste contas e veja quanto sobra.'], ['notes', '📝', 'Anotações', 'Notas livres e valores padrão (VA, VR...).'], ['parc', '📆', 'Parcelamentos', 'Linha do tempo de todas as parcelas.'], ['plan', '🎯', 'Planejamento', 'Calcule e acompanhe planos de economia.'], ['cats', '🏷️', 'Categorias', 'Crie categorias e escolha as cores.'], ['share', '🤝', 'Compartilhar', 'Deixe outras pessoas verem a sua base.']];
+    ['res', '💰', 'Reserva', 'Quanto você guardou e o que já saiu.'], ['sim', '🧮', 'Simulação', 'Teste contas e veja quanto sobra.'], ['notes', '📝', 'Anotações', 'Notas livres com texto formatado.'], ['parc', '📆', 'Parcelamentos', 'Linha do tempo de todas as parcelas.'], ['subs', '🔁', 'Assinaturas e benefícios', 'Contas recorrentes, VA, VR e próximas cobranças.'], ['plan', '🎯', 'Planejamento', 'Calcule e acompanhe planos de economia.'], ['cats', '🏷️', 'Categorias', 'Crie categorias e escolha as cores.'], ['share', '🤝', 'Compartilhar', 'Deixe outras pessoas verem a sua base.']];
   return `<h1>Olá${user ? ', ' + esc(uname(user)) : ''} 👋</h1>${budAlerts()}
+  <div class="prv"><label class="tgl"><input type="checkbox" data-f="priv" ${PRIV ? 'checked' : ''}><i></i><span>Modo privacidade</span><b>${PRIV ? 'ON' : 'OFF'}</b></label><small>Oculta os valores em R$ em todas as telas (vale só para este aparelho).</small></div>
   <div class="card hero"><p>O <b>Oliveira Finance App</b> reúne o controle financeiro da família: registre os gastos de cada mês, acompanhe a reserva, simule as contas do próximo mês e veja tudo em gráficos. Os dados ficam salvos na nuvem, na sua conta.</p></div>
   <div class="tiles">${T.map(([v, i, n, d]) => `<button class="card tile" data-ui="go" data-v="${v}"><span class="ti">${i}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
 }
@@ -372,11 +373,59 @@ function notesV() {
     $('#ntb').oninput = e => { const i = e.target.closest('input[data-ntc]'); if (!i) return; if (lastR) { const s = getSelection(); s.removeAllRanges(); s.addRange(lastR); } ex(i.dataset.ntc, i.value); };
     if (!window.__ntsel) { window.__ntsel = 1; D.addEventListener('selectionchange', () => { const e = $('#ned'), s = getSelection(); if (e && s.rangeCount && e.contains(s.anchorNode)) lastR = s.getRangeAt(0).cloneRange(); }); }
   };
-  const rows = n.vals.map(x => `<tr><td><input data-f="nvd" data-id="${x.id}" value="${esc(x.desc)}"></td><td><input type="number" step="0.01" data-f="nvv" data-id="${x.id}" value="${x.valor || ''}"></td><td><input data-f="nvf" data-id="${x.id}" value="${esc(x.dia)}" placeholder="ex.: dia 5"></td><td><button class="x" data-act="delnv" data-id="${x.id}" title="Remover">✕</button></td></tr>`).join('');
-  return `<h1>Anotações</h1><div class="cols nts"><div class="card"><h2>Notas gerais</h2>${tb}<div id="ned" class="ned" contenteditable="${ro ? 'false' : 'true'}" data-ph="Escreva aqui suas anotações, metas e lembretes..."></div></div>
-  <div class="card"><h2>Valores padrão</h2><small style="color:var(--mut)">Valores que você recebe ou paga com frequência (alimentação, refeição...). São só para consulta: não entram em nenhuma outra tela.</small>
-  <div class="row" style="margin-top:12px"><input id="nvd" placeholder="Descrição (ex.: Vale alimentação)" style="flex:1;min-width:150px"><input id="nvv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="nvf" placeholder="Dia / frequência" style="width:130px"><button class="b" data-act="addnv">Adicionar</button></div>
-  <div class="scroll"><table><tr><th>Descrição</th><th>Valor</th><th>Dia / frequência</th><th></th></tr>${rows}${n.vals.length ? `<tr class="sum"><td>Soma dos valores listados</td><td colspan="3">${brl(sum(n.vals, x => x.valor))}</td></tr>` : ''}</table></div></div></div>`;
+  return `<h1>Anotações</h1><div class="card"><h2>Notas gerais</h2>${tb}<div id="ned" class="ned" contenteditable="${ro ? 'false' : 'true'}" data-ph="Escreva aqui suas anotações, metas e lembretes..."></div></div>`;
+}
+
+// ---------- assinaturas e benefícios ----------
+function subCands() {
+  const map = {};
+  [[S.months, 2026], [S.m27 || {}, 2027]].forEach(([ms, y]) => Object.entries(ms).forEach(([i, m]) => (m.tx || []).forEach(x => {
+    const k = nz(x.desc).trim();
+    if (!k || /\d+\s*\/\s*\d+/.test(k) || (x.from && !/^(tx|sim|sub):/.test(x.from)) || cat(x.cat)?.saving || !(+x.valor > 0)) return;
+    const c = (map[k] ??= { desc: x.desc, ms: new Set(), vals: [], cat: x.cat, pag: x.pag, dia: '' });
+    c.ms.add(y + '-' + i); c.vals.push(+x.valor); c.cat = x.cat; c.pag = x.pag; if (x.date) c.dia = +x.date.slice(8, 10);
+  })));
+  const have = new Set(S.subs.map(x => nz(x.nome).trim()));
+  return Object.entries(map).filter(([k, c]) => !have.has(k) && c.ms.size >= 3 && Math.max(...c.vals) <= Math.min(...c.vals) * 1.25)
+    .map(([k, c]) => ({ ...c, n: c.ms.size, valor: c.vals.slice().sort((a, b) => a - b)[Math.floor(c.vals.length / 2)] })).sort((a, b) => b.n - a.n).slice(0, 6);
+}
+function lancSub(x, sm) {
+  const m = M(sm), date = `${YR}-${p2(sm + 1)}-${p2(Math.min(+x.dia || 1, dim(YR, sm + 1)))}`;
+  if (m.tx.some(y => y.from === 'sub:' + x.id)) return false;
+  m.tx.push({ id: uid(), date, valor: +x.valor, pag: x.pag || (S.pags.find(p => nz(p) === 'pix') || S.pags[0]), cat: x.cat || (S.cats.find(c => nz(c.name) === 'contas') || S.cats.find(c => nz(c.name) === 'outros') || S.cats.find(c => !c.saving))?.id, desc: x.nome, from: 'sub:' + x.id });
+  return true;
+}
+function subsV() {
+  const ac = Math.max(0, ACTM()), sm = subM ?? ac, L = S.subs, act = L.filter(x => x.ativo !== false);
+  const subs = act.filter(x => x.tipo !== 'ben'), bens = act.filter(x => x.tipo === 'ben'), tS = sum(subs, x => x.valor), tB = sum(bens, x => x.valor), sal = calc(ac).saldo;
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const nextD = x => { const d = +x.dia; if (!(d >= 1 && d <= 31)) return null; const mk = (y, mo) => new Date(y, mo, Math.min(d, dim(y, mo + 1))); let n = mk(t0.getFullYear(), t0.getMonth()); if (n < t0) n = mk(t0.getFullYear(), t0.getMonth() + 1); return n; };
+  const fmt = n => `${p2(n.getDate())}/${p2(n.getMonth() + 1)}`, dias = n => Math.round((n - t0) / 864e5);
+  const prox = subs.map(x => ({ x, n: nextD(x) })).filter(r => r.n).sort((a, b) => a.n - b.n)[0];
+  const copt = v => `<option value="">—</option>` + S.cats.map(c => `<option value="${c.id}" ${c.id === v ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  const popt = v => `<option value="">—</option>` + S.pags.map(p => `<option ${p === v ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  const order = [...L].sort((a, b) => ((a.tipo === 'ben') - (b.tipo === 'ben')) || ((+a.dia || 99) - (+b.dia || 99)));
+  const rows = order.map(x => { const n = nextD(x), ben = x.tipo === 'ben', id = `data-id="${x.id}"`;
+    return `<tr class="${x.ativo === false ? 'off' : ''}"><td><select data-f="sbt" ${id}><option value="sub" ${!ben ? 'selected' : ''}>Assinatura</option><option value="ben" ${ben ? 'selected' : ''}>Benefício</option></select></td>
+    <td><input data-f="sbn" ${id} value="${esc(x.nome)}">${x.nota ? `<small class="sbo">${esc(x.nota)}</small>` : ''}</td>
+    <td><input type="number" step="0.01" data-f="sbv" ${id} value="${x.valor || ''}"></td><td><input type="number" min="1" max="31" data-f="sbd" ${id} value="${x.dia || ''}" style="width:62px"></td>
+    <td>${n ? `${fmt(n)} <small style="color:var(--mut)">${dias(n) === 0 ? 'hoje' : 'em ' + dias(n) + 'd'}</small>` : '—'}</td>
+    <td>${ben ? '—' : `<select data-f="sbc" ${id}>${copt(x.cat)}</select>`}</td><td>${ben ? '—' : `<select data-f="sbp" ${id}>${popt(x.pag)}</select>`}</td>
+    <td><input type="checkbox" data-f="sba" ${id} ${x.ativo !== false ? 'checked' : ''}></td><td>${ben ? '' : `<button class="x" data-act="sublanc" ${id}>Lançar</button>`}</td><td><button class="x" data-act="delsub" ${id} title="Remover">✕</button></td></tr>`; }).join('');
+  const cand = subCands(), cl = cand.map((c, i) => `<div class="sug"><span><b>${esc(c.desc)}</b> · ~${brl(c.valor)} · ${c.n} meses${c.dia ? ' · dia ' + c.dia : ''}</span><button class="b" data-act="subsug" data-id="${i}">Adicionar</button></div>`).join('');
+  const kp = (l, v, extra = '', cls = '') => `<div class="card kpi"><span>${l}</span><b class="${cls}">${v}</b>${extra ? `<small style="color:var(--mut)">${extra}</small>` : ''}</div>`;
+  return `<h1>Assinaturas e benefícios</h1><div class="grid">
+  ${kp('Assinaturas por mês', brl(tS), sal > 0 ? (tS / sal * 100).toFixed(0) + '% do salário de ' + MES[ac] : '')}${kp('Benefícios por mês', brl(tB), 'VA, VR e outros recebimentos', 'pos')}
+  ${kp('Saldo fixo mensal', brl(tB - tS), 'benefícios − assinaturas', tB - tS < 0 ? 'neg' : 'pos')}${kp('Custo anual das assinaturas', brl(tS * 12), subs.length + ' ativa' + (subs.length === 1 ? '' : 's'))}
+  ${kp('Próxima cobrança', prox ? `${fmt(prox.n)} · ${esc(prox.x.nome)}` : '—', prox ? `${brl(prox.x.valor)} · ${dias(prox.n) === 0 ? 'hoje' : 'em ' + dias(prox.n) + ' dia(s)'}` : 'defina o dia de cobrança')}</div>
+  <div class="card" style="margin-bottom:14px"><h2>Novo item</h2><div class="row"><select id="sbt"><option value="sub">Assinatura (você paga)</option><option value="ben">Benefício (você recebe)</option></select>
+  <input id="sbn" placeholder="Nome (ex.: Netflix, Vale alimentação)" style="flex:1;min-width:170px"><input id="sbv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="sbd" type="number" min="1" max="31" placeholder="Dia" style="width:70px">
+  <select id="sbc">${copt('')}</select><select id="sbp">${popt('')}</select><button class="b" data-act="addsub">Adicionar</button></div>
+  <small style="color:var(--mut)">Categoria e pagamento valem para assinaturas (usados ao lançar no mês). Benefícios são só para controle: não entram no saldo do mês.</small></div>
+  ${cl ? `<div class="card" style="margin-bottom:14px"><h2>Detectados no seu histórico</h2><small style="color:var(--mut)">Gastos que se repetem em 3 meses ou mais com valor parecido. Parcelamentos ficam de fora.</small>${cl}</div>` : ''}
+  <div class="card"><div class="row"><h2 style="margin:0">Seus itens</h2><span style="flex:1"></span><label>Lançar no mês <select data-f="subm">${MES.map((n, i) => `<option value="${i}" ${i === sm ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="b" data-act="sublancall">Lançar todas as assinaturas ativas</button></div>
+  <small style="color:var(--mut)">O lançamento entra como despesa com a data de cobrança desse mês e não duplica o que já foi lançado.</small>
+  <div class="scroll"><table class="sbt"><tr><th>Tipo</th><th>Nome</th><th>Valor</th><th>Dia</th><th>Próxima</th><th>Categoria</th><th>Pagamento</th><th>Ativo</th><th></th><th></th></tr>${rows || '<tr><td colspan="10" style="color:var(--mut)">Nenhum item ainda. Adicione acima.</td></tr>'}</table></div></div>`;
 }
 
 function catsV() {
@@ -568,17 +617,15 @@ function render() {
   charts.forEach(c => c.destroy()); charts = []; post = null; side(); document.body.classList.toggle('lock', !!(fb && !user)); document.body.classList.toggle('priv', PRIV); { const q = $('#qkf'); if (q) q.hidden = !!((fb && !user) || viewing); }
   if (fb && !user) { $('#main').innerHTML = loginV(); return; }
   if (viewing && view === 'share') view = 'home';
-  $('#main').innerHTML = (viewing ? ban() : '') + { home, dash, mes, cg, res, sim, notes: notesV, cats: catsV, share: shareV, parc: parcV, plan: planV }[view]();
+  $('#main').innerHTML = (viewing ? ban() : '') + { home, dash, mes, cg, res, sim, notes: notesV, subs: subsV, cats: catsV, share: shareV, parc: parcV, plan: planV }[view]();
   Object.entries(drf).forEach(([k, v]) => { const el = $('#' + k); if (el && el.tagName !== 'DIV') el.value = v; });
   post?.();
-  if (viewing) $('#main').querySelectorAll('input,select,[data-act]').forEach(el => { if (el.dataset.act !== 'backmine') el.disabled = true; });
+  if (viewing) $('#main').querySelectorAll('input,select,[data-act]').forEach(el => { if (el.dataset.act !== 'backmine' && el.dataset.f !== 'priv') el.disabled = true; });
 }
 
 // ---------- eventos ----------
 const val = id => $(id)?.value;
 const ACT = {
-  addnv() { const d = (val('#nvd') || '').trim(); if (d) S.notes.vals.push({ id: uid(), desc: d, valor: +val('#nvv') || 0, dia: (val('#nvf') || '').trim() }); },
-  delnv(d) { S.notes.vals = S.notes.vals.filter(x => x.id !== d.id); },
   login() { fb.au.signInWithEmailAndPassword(fb.auth, val('#em'), val('#pw')).catch(e => alert(ERR(e))); },
   signup() { const n = val('#nm').trim(); if (!n) return alert('Informe seu nome para criar a conta.'); fb.au.createUserWithEmailAndPassword(fb.auth, val('#em'), val('#pw')).then(c => fb.au.updateProfile(c.user, { displayName: n })).then(() => { userBox(); render(); }).catch(e => alert(ERR(e))); },
   addtx() { const v = +val('#nv'); if (v) M(mi).tx.push({ id: uid(), date: val('#nd'), valor: v, pag: val('#np'), cat: val('#nc'), desc: val('#ni') }); },
@@ -630,6 +677,14 @@ const ACT = {
     if (!novos.length) return alert(src.length ? 'Esses gastos já foram puxados para a simulação.' : `${MES[i]} ${y} não tem gastos lançados.`);
     novos.forEach(x => S.sim.itens.push({ id: uid(), desc: x.desc || cat(x.cat)?.name || 'Gasto', valor: +x.valor, on: true, from: 'mx:' + x.id }));
     sgpick = false;
+  },
+  addsub() { const n = (val('#sbn') || '').trim(); if (n) S.subs.push({ id: uid(), tipo: val('#sbt') || 'sub', nome: n, valor: +val('#sbv') || 0, dia: +val('#sbd') || '', cat: val('#sbc') || '', pag: val('#sbp') || '', ativo: true }); },
+  delsub(d) { S.subs = S.subs.filter(x => x.id !== d.id); },
+  subsug(d) { const c = subCands()[+d.id]; if (c) S.subs.push({ id: uid(), tipo: 'sub', nome: c.desc, valor: c.valor, dia: c.dia || '', cat: c.cat || '', pag: c.pag || '', ativo: true }); },
+  sublanc(d) { const x = S.subs.find(q => q.id === d.id), sm = subM ?? Math.max(0, ACTM()); if (x && !lancSub(x, sm)) alert(`"${x.nome}" já foi lançada em ${MES[sm]}.`); },
+  sublancall() {
+    const sm = subM ?? Math.max(0, ACTM()), l = S.subs.filter(x => x.ativo !== false && x.tipo !== 'ben'); if (!l.length) return alert('Nenhuma assinatura ativa.');
+    const n = l.filter(x => lancSub(x, sm)).length; alert(n ? `${n} assinatura(s) lançada(s) em ${MES[sm]}.${n < l.length ? ' As outras já estavam lançadas.' : ''}` : `Todas já estavam lançadas em ${MES[sm]}.`);
   },
   addextra() { const v = +val('#xv'); if (v) S.res.extras.push({ id: uid(), y: YR, m: +val('#xm'), valor: v, desc: val('#xn') || '' }); },
   delextra(d) { S.res.extras = S.res.extras.filter(x => x.id !== d.id); },
@@ -698,9 +753,12 @@ $('#main').onclick = e => {
   const a = e.target.closest('[data-act]'); if (!a || (viewing && a.dataset.act !== 'backmine')) return;
   if (/^add/.test(a.dataset.act)) drf = {}; ACT[a.dataset.act](a.dataset); save(); render(); };
 $('#main').onchange = e => {
-  const t = e.target, f = t.dataset.f; if (!f) return; if (viewing) return render();
+  const t = e.target, f = t.dataset.f; if (!f) return;
+  if (f === 'priv') { PRIV = t.checked; localStorage.setItem('fin_priv', PRIV ? '1' : '0'); return render(); }
+  if (viewing) return render();
+  if (f === 'subm') { subM = +t.value; return render(); }
+  if (/^sb[tnvdcpa]$/.test(f)) { const x = S.subs.find(q => q.id === t.dataset.id); if (x) { if (f === 'sbt') x.tipo = t.value; else if (f === 'sbn') x.nome = t.value; else if (f === 'sbv') x.valor = +t.value; else if (f === 'sbd') x.dia = +t.value || ''; else if (f === 'sbc') x.cat = t.value; else if (f === 'sbp') x.pag = t.value; else x.ativo = t.checked; save(); } return render(); }
   if (f.startsWith('gd_')) { gd[f.slice(3)] = t.value; return render(); }
-  if (/^nv[dvf]$/.test(f)) { const x = S.notes.vals.find(v => v.id === t.dataset.id); if (x) { if (f === 'nvd') x.desc = t.value; else if (f === 'nvv') x.valor = +t.value; else x.dia = t.value; save(); } return render(); }
   if (f.startsWith('pl_')) { plan[f.slice(3)] = t.value; return render(); }
   const g = S.dash.find(x => x.id === t.dataset.id), c = cat(t.dataset.id), i = M(mi).inst.find(x => x.id === t.dataset.id), s = S.sim.itens.find(x => x.id === t.dataset.id);
   if (f === 'saldo') M(mi).saldo = +t.value;
@@ -733,7 +791,6 @@ $('#main').onchange = e => {
 };
 $('#nav').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.priv) { PRIV = !PRIV; localStorage.setItem('fin_priv', PRIV ? '1' : '0'); render(); return; }
   if (b.dataset.m !== undefined) { mi = +b.dataset.m; view = 'mes'; }
   else if (b.dataset.t) { open = !open; if (open) view = 'mes'; }
   else view = b.dataset.v;
