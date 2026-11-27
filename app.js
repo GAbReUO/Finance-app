@@ -42,7 +42,7 @@ const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []
   if (!s.subsMig) { s.notes.vals.forEach(v => { const dm = String(v.dia || '').match(/\d{1,2}/); s.subs.push({ id: v.id || uid(), tipo: 'ben', nome: v.desc, valor: +v.valor || 0, dia: dm ? +dm[0] : '', cat: '', pag: '', ativo: true, nota: v.dia || '' }); }); s.notes.vals = []; s.subsMig = true; } return s; };
 
 let S = fix(JSON.parse(localStorage.getItem('fin26') || 'null') || DEF());
-let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, cardSel = 0, benForm = false, subForm = false, subM = null, subEdit = null, sugOpen = false, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
+let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, txForm = false, xForm = false, rForm = false, cardSel = 0, benForm = false, subForm = false, subM = null, subEdit = null, sugOpen = false, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
 const M = i => MY(YR, i);
 const cat = id => S.cats.find(c => c.id === id);
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
@@ -273,8 +273,8 @@ function mes() {
   <div class="row top"><div class="row" style="margin:0">${rc}</div><div class="seg">${[['mensal', 'Mensal'], ['quinzenal', 'Quinzenal'], ['semanal', 'Semanal']].map(([k, l]) => `<button data-act="modo" data-m="${k}" class="${md === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   <div class="grid">${kpi('Saldo inicial', c.saldo)}${kpi('Gastos do mês', c.g)}${kpi('Disponível', c.disp, sgn(c.disp))}${kpi('Reservado', c.sav)}${kpi('Parcelas a pagar mês seguinte', aPagar, 'warn')}</div>
   <div class="cols"><div class="card"><h2>Despesas do mês</h2>
-  <div><button class="x" data-ui="pp">${ppick ? '✕ Fechar' : '+ Puxar parcelas mês anterior'}</button><button class="x" data-ui="ps">${spick ? '✕ Fechar' : '+ Puxar simulação'}</button><button class="x" data-ui="pg">${gpick ? '✕ Fechar' : '+ Puxar gasto do mês anterior'}</button></div>${ppick ? ppanel : ''}${spick ? spanel : ''}${gpick ? gpanel : ''}
-  <div class="row"><input id="nd" type="date" value="${todayStr()}"><input id="nv" type="number" step="0.01" placeholder="Valor" style="width:110px"><select id="np">${popt}</select><select id="nc">${copt}</select><input id="ni" placeholder="Descrição" style="flex:1;min-width:140px"><button class="b" data-act="addtx">Adicionar</button></div>
+  <div><button class="b sm" data-ui="txform" style="margin-right:6px">${txForm ? '✕ Cancelar' : '+ Adicionar despesa'}</button><button class="x" data-ui="pp">${ppick ? '✕ Fechar' : '+ Puxar parcelas mês anterior'}</button><button class="x" data-ui="ps">${spick ? '✕ Fechar' : '+ Puxar simulação'}</button><button class="x" data-ui="pg">${gpick ? '✕ Fechar' : '+ Puxar gasto do mês anterior'}</button></div>${ppick ? ppanel : ''}${spick ? spanel : ''}${gpick ? gpanel : ''}
+  ${txForm ? `<div class="addf"><div class="row"><input id="nd" type="date" value="${todayStr()}"><input id="nv" type="number" step="0.01" placeholder="Valor" style="width:110px"><select id="np">${popt}</select><select id="nc">${copt}</select><input id="ni" placeholder="Descrição" style="flex:1;min-width:140px"><button class="b" data-act="addtx">Adicionar</button></div></div>` : ''}
   <div class="scroll"><table><tr><th>Data</th><th class="n">Valor</th><th>Pagamento</th><th>Categoria</th><th>Descrição</th><th></th></tr>${rows}</table></div></div>
   <div><div class="card" style="margin-bottom:14px"><div class="gh"><h2>Por categoria${cmpOn ? ' · vs média' : ''}</h2><button class="ibtn ${cmpOn ? 'on' : ''}" data-ui="cmp" title="Comparar com a média dos outros meses">i</button></div>${cmpOn ? `<div class="cmpl">${cmpHtml}</div>` : `<div class="chart" style="height:290px"><canvas id="cm"></canvas></div>`}</div>
   ${budCard}<div class="card"><h2>Próximo mês · parcelas</h2>
@@ -301,13 +301,13 @@ function res() {
     options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => brl(c.parsed.y) } } }, scales: { y: { ticks: { callback: v => brl(v) } } } } }));
   const rows = r.saidas.map(x => `<tr><td>${x.date ? x.date.split('-').reverse().join('/') : ''}</td><td class="n">${brl(x.valor)}</td><td>${esc(x.desc)}</td><td><button class="x" data-act="delres" data-id="${x.id}">✕</button></td></tr>`).join('');
   const xr = r.extras.filter(e => e.y === YR).sort((p, q) => p.m - q.m).map(e => `<tr><td>${MES[e.m]}</td><td class="n">${brl(e.valor)}</td><td>${esc(e.desc)}</td><td><button class="x" data-act="delextra" data-id="${e.id}">✕</button></td></tr>`).join('');
-  const extraCard = `<div class="card" style="margin-bottom:14px"><h2 class="hg">Adição extra</h2><div class="row"><select id="xm">${MES.map((m, i) => `<option value="${i}" ${i === Math.max(0, ACTM()) ? 'selected' : ''}>${m}</option>`).join('')}</select><input id="xv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="xn" placeholder="Descrição" style="flex:1;min-width:100px"><button class="b" data-act="addextra">Adicionar</button></div>
+  const extraCard = `<div class="card" style="margin-bottom:14px"><div class="sbh"><h2 class="hg" style="margin:0">Adição extra</h2><button class="b sm" data-ui="xform">${xForm ? '✕ Cancelar' : '+ Adicionar extra'}</button></div>${xForm ? `<div class="addf"><div class="row"><select id="xm">${MES.map((m, i) => `<option value="${i}" ${i === Math.max(0, ACTM()) ? 'selected' : ''}>${m}</option>`).join('')}</select><input id="xv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="xn" placeholder="Descrição" style="flex:1;min-width:100px"><button class="b" data-act="addextra">Adicionar</button></div></div>` : ''}
   <div class="scroll"><table><tr><th>Mês</th><th class="n">Valor</th><th>Descrição</th><th></th></tr>${xr}</table></div></div>`;
   return `<h1>Reserva</h1><div class="grid">
   <div class="card kpi"><span>Saldo inicial (R$)</span><input type="number" step="0.01" data-f="rinicial" value="${r.inicial || ''}" style="width:100%;margin-top:6px;font-size:18px;font-weight:700"></div>
   ${kpi('Guardado em ' + YR, tot)}${kpi('Saídas da reserva', sai, 'neg')}${kpi('Total atual', (+r.inicial || 0) + carry() + tot - sai, 'pos')}</div>
   <div class="cols"><div class="card"><h2>Reserva acumulada · passe o mouse nos pontos</h2><div class="chart"><canvas id="cr"></canvas></div></div>
-  <div>${extraCard}<div class="card"><h2 class="hr">Saídas da reserva</h2><div class="row"><input id="rd" type="date"><input id="rv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="rn" placeholder="Descrição" style="flex:1;min-width:100px"><button class="b" data-act="addres">Adicionar</button></div>
+  <div>${extraCard}<div class="card"><div class="sbh"><h2 class="hr" style="margin:0">Saídas da reserva</h2><button class="b sm" data-ui="rform">${rForm ? '✕ Cancelar' : '+ Adicionar saída'}</button></div>${rForm ? `<div class="addf"><div class="row"><input id="rd" type="date"><input id="rv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="rn" placeholder="Descrição" style="flex:1;min-width:100px"><button class="b" data-act="addres">Adicionar</button></div></div>` : ''}
   <div class="scroll"><table><tr><th>Data</th><th class="n">Valor</th><th>Descrição</th><th></th></tr>${rows}</table></div></div></div></div>`;
 }
 
@@ -676,7 +676,7 @@ const val = id => $(id)?.value;
 const ACT = {
   login() { fb.au.signInWithEmailAndPassword(fb.auth, val('#em'), val('#pw')).catch(e => alert(ERR(e))); },
   signup() { const n = val('#nm').trim(); if (!n) return alert('Informe seu nome para criar a conta.'); fb.au.createUserWithEmailAndPassword(fb.auth, val('#em'), val('#pw')).then(c => fb.au.updateProfile(c.user, { displayName: n })).then(() => { userBox(); render(); }).catch(e => alert(ERR(e))); },
-  addtx() { const v = +val('#nv'); if (v) M(mi).tx.push({ id: uid(), date: val('#nd'), valor: v, pag: val('#np'), cat: val('#nc'), desc: val('#ni') }); },
+  addtx() { const v = +val('#nv'); if (v) { M(mi).tx.push({ id: uid(), date: val('#nd'), valor: v, pag: val('#np'), cat: val('#nc'), desc: val('#ni') }); txForm = false; } },
   deltx(d) { M(mi).tx = M(mi).tx.filter(x => x.id !== d.id); },
   addinst() { const v = +val('#iv'); if (v) M(mi).inst.push({ id: uid(), valor: v, pag: val('#ip'), desc: val('#id'), pago: false }); },
   delinst(d) {
@@ -735,9 +735,9 @@ const ACT = {
     const sm = subM ?? Math.max(0, ACTM()), l = S.subs.filter(x => x.ativo !== false && x.tipo !== 'ben'); if (!l.length) return alert('Nenhuma assinatura ativa.');
     const n = l.filter(x => lancSub(x, sm)).length; alert(n ? `${n} assinatura(s) lançada(s) em ${MES[sm]}.${n < l.length ? ' As outras já estavam lançadas.' : ''}` : `Todas já estavam lançadas em ${MES[sm]}.`);
   },
-  addextra() { const v = +val('#xv'); if (v) S.res.extras.push({ id: uid(), y: YR, m: +val('#xm'), valor: v, desc: val('#xn') || '' }); },
+  addextra() { const v = +val('#xv'); if (v) { S.res.extras.push({ id: uid(), y: YR, m: +val('#xm'), valor: v, desc: val('#xn') || '' }); xForm = false; } },
   delextra(d) { S.res.extras = S.res.extras.filter(x => x.id !== d.id); },
-  addres() { const v = +val('#rv'); if (v) S.res.saidas.push({ id: uid(), date: val('#rd'), valor: v, desc: val('#rn') }); },
+  addres() { const v = +val('#rv'); if (v) { S.res.saidas.push({ id: uid(), date: val('#rd'), valor: v, desc: val('#rn') }); rForm = false; } },
   delres(d) { S.res.saidas = S.res.saidas.filter(x => x.id !== d.id); },
   addsim() { const v = +val('#sv'); if (v) S.sim.itens.push({ id: uid(), desc: val('#sd'), valor: v, on: true }); },
   delsim(d) { S.sim.itens = S.sim.itens.filter(x => x.id !== d.id); },
@@ -785,7 +785,7 @@ const ACT = {
   }
 };
 const goto = v => { if (v === 'mes') { open = true; mi = Math.max(0, ACTM()); } view = v; if (v === 'share' && user) loadShared().then(render); };
-const UI = { go: d => goto(d.v), bform: () => { benForm = !benForm; drf = {}; }, sform: () => { subForm = !subForm; drf = {}; }, sbe: d => { subEdit = subEdit === d.id ? null : d.id; }, sug: () => { sugOpen = !sugOpen; }, gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
+const UI = { go: d => goto(d.v), bform: () => { benForm = !benForm; drf = {}; }, txform: () => { txForm = !txForm; drf = {}; }, xform: () => { xForm = !xForm; drf = {}; }, rform: () => { rForm = !rForm; drf = {}; }, sform: () => { subForm = !subForm; drf = {}; }, sbe: d => { subEdit = subEdit === d.id ? null : d.id; }, sug: () => { sugOpen = !sugOpen; }, gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
   pdot: d => { const a = plan.marc, m = +d.m, i = a.indexOf(m); i < 0 ? a.push(m) : a.splice(i, 1); },
   plnew: () => { plan = newPlan(); },
   cmp: () => { cmpOn = !cmpOn; },
