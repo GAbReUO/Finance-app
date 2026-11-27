@@ -42,7 +42,7 @@ const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []
   if (!s.subsMig) { s.notes.vals.forEach(v => { const dm = String(v.dia || '').match(/\d{1,2}/); s.subs.push({ id: v.id || uid(), tipo: 'ben', nome: v.desc, valor: +v.valor || 0, dia: dm ? +dm[0] : '', cat: '', pag: '', ativo: true, nota: v.dia || '' }); }); s.notes.vals = []; s.subsMig = true; } return s; };
 
 let S = fix(JSON.parse(localStorage.getItem('fin26') || 'null') || DEF());
-let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, subM = null, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
+let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, subM = null, subEdit = null, sugOpen = false, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
 const M = i => MY(YR, i);
 const cat = id => S.cats.find(c => c.id === id);
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
@@ -395,37 +395,80 @@ function lancSub(x, sm) {
   m.tx.push({ id: uid(), date, valor: +x.valor, pag: x.pag || (S.pags.find(p => nz(p) === 'pix') || S.pags[0]), cat: x.cat || (S.cats.find(c => nz(c.name) === 'contas') || S.cats.find(c => nz(c.name) === 'outros') || S.cats.find(c => !c.saving))?.id, desc: x.nome, from: 'sub:' + x.id });
   return true;
 }
+const SUBP = [
+  { n: 'Netflix · Premium', v: 71.9, i: '🎬', c: '#e50914', h: 'lazer' }, { n: 'Prime Video', v: 19.9, i: '📦', c: '#00a8e1', h: 'lazer' },
+  { n: 'Max · com anúncios', v: 29.9, i: '🎞️', c: '#7c3aed', h: 'lazer' }, { n: 'Max · Premium', v: 55.9, i: '🎞️', c: '#7c3aed', h: 'lazer' },
+  { n: 'Globoplay', v: 22.9, i: '📺', c: '#f97316', h: 'lazer' }, { n: 'Apple TV+', v: 29.9, i: '🍎', c: '#9ca3af', h: 'lazer' },
+  { n: 'Paramount+', v: 18.9, i: '⛰️', c: '#2563eb', h: 'lazer' }, { n: 'YouTube Premium', v: 23.9, i: '▶️', c: '#ff0000', h: 'lazer' }, { n: 'Spotify', v: 23.9, i: '🎧', c: '#1db954', h: 'lazer' },
+  { n: 'Netflix · outro plano', v: '', i: '🎬', c: '#e50914', h: 'lazer' }, { n: 'Disney+', v: '', i: '✨', c: '#113ccf', h: 'lazer' }, { n: 'Apple Music', v: '', i: '🎵', c: '#fa243c', h: 'lazer' },
+  { n: 'Deezer', v: '', i: '🎶', c: '#a238ff', h: 'lazer' }, { n: 'Amazon Prime', v: '', i: '📦', c: '#00a8e1', h: 'lazer' }, { n: 'iCloud+', v: '', i: '☁️', c: '#3b82f6', h: 'contas' },
+  { n: 'Google One', v: '', i: '☁️', c: '#4285f4', h: 'contas' }, { n: 'Microsoft 365', v: '', i: '💼', c: '#0078d4', h: 'contas' }, { n: 'ChatGPT', v: '', i: '🤖', c: '#10a37f', h: 'outros' },
+  { n: 'Canva', v: '', i: '🎨', c: '#00c4cc', h: 'outros' }, { n: 'Duolingo', v: '', i: '🦉', c: '#58cc02', h: 'outros' }, { n: 'Academia', v: '', i: '🏋️', c: '#f43f5e', h: 'lazer' }];
+const BENP = ['Vale alimentação (VA)', 'Vale refeição (VR)', 'Vale transporte (VT)', 'Auxílio home office', 'Bolsa / auxílio', 'Plano de saúde', 'PLR / bônus'];
+const MON3 = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const subLook = nome => SUBP.find(p => nz(nome).startsWith(nz(p.n.split(' · ')[0]))) || { i: '🔁', c: '#' + (['6366f1', '14b8a6', 'f59e0b', 'ec4899', '06b6d4'][(nome || '').length % 5]) };
+const benIcon = nome => { const k = nz(nome); return /aliment/.test(k) ? '🍽️' : /refei/.test(k) ? '🥗' : /transp/.test(k) ? '🚌' : /home|office/.test(k) ? '🏠' : /bolsa|auxilio/.test(k) ? '🎓' : /saude/.test(k) ? '🩺' : '💰'; };
+const catByHint = h => (S.cats.find(c => nz(c.name).startsWith(h)) || S.cats.find(c => nz(c.name) === 'outros'))?.id || '';
 function subsV() {
   const ac = Math.max(0, ACTM()), sm = subM ?? ac, L = S.subs, act = L.filter(x => x.ativo !== false);
   const subs = act.filter(x => x.tipo !== 'ben'), bens = act.filter(x => x.tipo === 'ben'), tS = sum(subs, x => x.valor), tB = sum(bens, x => x.valor), sal = calc(ac).saldo;
   const t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const nextD = x => { const d = +x.dia; if (!(d >= 1 && d <= 31)) return null; const mk = (y, mo) => new Date(y, mo, Math.min(d, dim(y, mo + 1))); let n = mk(t0.getFullYear(), t0.getMonth()); if (n < t0) n = mk(t0.getFullYear(), t0.getMonth() + 1); return n; };
-  const fmt = n => `${p2(n.getDate())}/${p2(n.getMonth() + 1)}`, dias = n => Math.round((n - t0) / 864e5);
-  const prox = subs.map(x => ({ x, n: nextD(x) })).filter(r => r.n).sort((a, b) => a.n - b.n)[0];
+  const fmt = n => `${p2(n.getDate())}/${p2(n.getMonth() + 1)}`, dias = n => Math.round((n - t0) / 864e5), em = n => dias(n) === 0 ? 'hoje' : dias(n) === 1 ? 'amanhã' : 'em ' + dias(n) + ' dias';
+  const nx = arr => arr.map(x => ({ x, n: nextD(x) })).filter(r => r.n).sort((a, b) => a.n - b.n);
+  const proxS = nx(subs)[0], proxB = nx(bens)[0];
   const copt = v => `<option value="">—</option>` + S.cats.map(c => `<option value="${c.id}" ${c.id === v ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   const popt = v => `<option value="">—</option>` + S.pags.map(p => `<option ${p === v ? 'selected' : ''}>${esc(p)}</option>`).join('');
-  const order = [...L].sort((a, b) => ((a.tipo === 'ben') - (b.tipo === 'ben')) || ((+a.dia || 99) - (+b.dia || 99)));
-  const rows = order.map(x => { const n = nextD(x), ben = x.tipo === 'ben', id = `data-id="${x.id}"`;
-    return `<tr class="${x.ativo === false ? 'off' : ''}"><td><select data-f="sbt" ${id}><option value="sub" ${!ben ? 'selected' : ''}>Assinatura</option><option value="ben" ${ben ? 'selected' : ''}>Benefício</option></select></td>
-    <td><input data-f="sbn" ${id} value="${esc(x.nome)}">${x.nota ? `<small class="sbo">${esc(x.nota)}</small>` : ''}</td>
+  const kp = (l, v, extra = '', cls = '', full = '') => `<div class="card kpi ${full}"><span>${l}</span><b class="${cls}">${v}</b>${extra ? `<small style="color:var(--mut)">${extra}</small>` : ''}</div>`;
+  const top = `<div class="sbtop"><div class="sbg"><h2 class="hg">Benefícios</h2><div class="g2">
+    ${kp('Recebo por mês', brl(tB), 'VA, VR e outros', 'pos')}${kp('Benefícios ativos', String(bens.length), bens.length === 1 ? 'benefício' : 'benefícios')}
+    ${kp('Próximo recebimento', proxB ? `${fmt(proxB.n)} · ${esc(proxB.x.nome)}` : '—', proxB ? `${brl(proxB.x.valor)} · ${em(proxB.n)}` : 'defina o dia de recebimento', '', 'full')}</div></div><div class="dv"></div>
+    <div class="sbg"><h2 class="hs">Assinaturas</h2><div class="g2">
+    ${kp('Gasto por mês', brl(tS), sal > 0 ? (tS / sal * 100).toFixed(0) + '% do salário de ' + MES[ac] : subs.length + ' ativa' + (subs.length === 1 ? '' : 's'))}${kp('Gasto por ano', brl(tS * 12), subs.length + ' ativa' + (subs.length === 1 ? '' : 's'))}
+    ${kp('Próxima cobrança', proxS ? `${fmt(proxS.n)} · ${esc(proxS.x.nome)}` : '—', proxS ? `${brl(proxS.x.valor)} · ${em(proxS.n)}` : 'defina o dia de cobrança', '', 'full')}</div></div></div>`;
+
+  // ---- benefícios ----
+  const bl = L.filter(x => x.tipo === 'ben').sort((a, b) => (+a.dia || 99) - (+b.dia || 99));
+  const brow = bl.map(x => { const n = nextD(x), id = `data-id="${x.id}"`;
+    return `<tr class="${x.ativo === false ? 'off' : ''}"><td class="ic">${benIcon(x.nome)}</td><td><input data-f="sbn" ${id} value="${esc(x.nome)}">${x.nota ? `<small class="sbo">${esc(x.nota)}</small>` : ''}</td>
     <td><input type="number" step="0.01" data-f="sbv" ${id} value="${x.valor || ''}"></td><td><input type="number" min="1" max="31" data-f="sbd" ${id} value="${x.dia || ''}" style="width:62px"></td>
-    <td>${n ? `${fmt(n)} <small style="color:var(--mut)">${dias(n) === 0 ? 'hoje' : 'em ' + dias(n) + 'd'}</small>` : '—'}</td>
-    <td>${ben ? '—' : `<select data-f="sbc" ${id}>${copt(x.cat)}</select>`}</td><td>${ben ? '—' : `<select data-f="sbp" ${id}>${popt(x.pag)}</select>`}</td>
-    <td><input type="checkbox" data-f="sba" ${id} ${x.ativo !== false ? 'checked' : ''}></td><td>${ben ? '' : `<button class="x" data-act="sublanc" ${id}>Lançar</button>`}</td><td><button class="x" data-act="delsub" ${id} title="Remover">✕</button></td></tr>`; }).join('');
+    <td>${n ? `${fmt(n)} <small style="color:var(--mut)">${em(n)}</small>` : '—'}</td><td><input type="checkbox" data-f="sba" ${id} ${x.ativo !== false ? 'checked' : ''}></td><td><button class="x" data-act="delsub" ${id} title="Remover">✕</button></td></tr>`; }).join('');
+  const benSec = `<div class="card sec"><div class="sbh"><span>💰 Seus benefícios</span><span class="cnt">${bens.length} ativo${bens.length === 1 ? '' : 's'}</span></div>
+  <div class="row"><select id="bfpre" data-f="bfpre"><option value="">Escolha um benefício…</option>${BENP.map(n => `<option>${n}</option>`).join('')}<option value="__outro">Outro (digitar)</option></select>
+  <input id="bfn" placeholder="Nome do benefício" style="flex:1;min-width:150px"><input id="bfv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="bfd" type="number" min="1" max="31" placeholder="Dia" style="width:70px"><button class="b" data-act="addben">Adicionar</button></div>
+  <div class="scroll"><table class="sbt"><tr><th></th><th>Benefício</th><th>Valor</th><th>Dia</th><th>Próximo recebimento</th><th>Ativo</th><th></th></tr>${brow || '<tr><td colspan="7" style="color:var(--mut)">Nenhum benefício ainda. Escolha um acima e informe o valor.</td></tr>'}</table></div>
+  <small style="color:var(--mut)">Benefícios são só para controle: não entram no saldo do mês.</small></div>`;
+
+  // ---- assinaturas (estilo Pierre) ----
+  const sl = L.filter(x => x.tipo !== 'ben').map(x => ({ x, n: nextD(x) })).sort((a, b) => (a.x.ativo === false) - (b.x.ativo === false) || (a.n ? a.n : 9e15) - (b.n ? b.n : 9e15));
+  const cards = sl.map(({ x, n }) => { const lk = subLook(x.nome), d = n ? dias(n) : null, soon = x.ativo !== false && d !== null && d <= 7;
+    const chip = x.ativo === false ? 'PAUSADA' : d === null ? 'SEM DATA' : d === 0 ? 'HOJE' : d <= 7 ? `EM ${d} DIA${d > 1 ? 'S' : ''}` : `${n.getDate()} DE ${MON3[n.getMonth()]}`;
+    return `<button class="sbcard ${subEdit === x.id ? 'sel' : ''} ${x.ativo === false ? 'off' : ''}" data-ui="sbe" data-id="${x.id}"><span class="sbi" style="background:${lk.c}22;border-color:${lk.c}66">${lk.i}</span><small>${esc(x.nome)}</small><b>${x.valor ? brl(x.valor) : 'Sem valor'}</b><u class="${soon ? 'soon' : ''}">${chip}</u></button>`; }).join('');
+  const due = nx(subs).filter(r => dias(r.n) <= 7);
+  const msg = !subs.length ? 'Escolha uma assinatura na lista abaixo para acompanhar as cobranças.'
+    : due.length ? `Sua assinatura de ${esc(due[0].x.nome.split(' · ')[0])} será paga ${em(due[0].n)}.${due[0].x.pag ? ' Forma de pagamento: ' + esc(due[0].x.pag) + '.' : ''}${due.length > 1 ? ` Mais ${due.length - 1} ${due.length > 2 ? 'vencem' : 'vence'} nos próximos 7 dias.` : ''} Tudo certo.`
+    : proxS ? `Nenhuma cobrança nos próximos 7 dias. A próxima é ${esc(proxS.x.nome)}, ${em(proxS.n)} (${fmt(proxS.n)}).` : 'Informe o dia de cobrança de cada assinatura para ver os avisos.';
+  const ed = subEdit && L.find(q => q.id === subEdit && q.tipo !== 'ben'), id = ed ? `data-id="${ed.id}"` : '';
+  const edit = ed ? `<div class="card sbed"><div class="row"><b>${subLook(ed.nome).i} ${esc(ed.nome)}</b><span style="flex:1"></span><button class="x" data-ui="sbe" data-id="${ed.id}">Fechar ✕</button></div>
+    <div class="row"><label>Nome <input data-f="sbn" ${id} value="${esc(ed.nome)}"></label><label>Valor <input type="number" step="0.01" data-f="sbv" ${id} value="${ed.valor || ''}" style="width:100px"></label><label>Dia <input type="number" min="1" max="31" data-f="sbd" ${id} value="${ed.dia || ''}" style="width:70px"></label>
+    <label>Categoria <select data-f="sbc" ${id}>${copt(ed.cat)}</select></label><label>Pagamento <select data-f="sbp" ${id}>${popt(ed.pag)}</select></label><label class="chk"><input type="checkbox" data-f="sba" ${id} ${ed.ativo !== false ? 'checked' : ''}> Ativa</label></div>
+    <div class="row"><button class="b" data-act="sublanc" ${id}>Lançar em ${MES[sm]}</button><button class="x" data-act="delsub" ${id}>🗑 Remover</button></div></div>` : '';
+  const grp = (t, ar) => `<optgroup label="${t}">${ar.map(p => `<option value="${p.n}">${p.n}${p.v ? ' · ref. R$ ' + p.v.toFixed(2).replace('.', ',') : ''}</option>`).join('')}</optgroup>`;
+  const subSec = `<div class="card sec"><div class="sbh"><span>🔁 Suas assinaturas</span><span class="cnt">${subs.length} assinatura${subs.length === 1 ? '' : 's'} ›</span></div>
+  ${cards ? `<div class="sbcar">${cards}</div>` : ''}
+  <div class="sbtot"><div><b>${brl(tS * 12)}</b><small>Por ano</small></div><div class="r"><b>${brl(tS)}</b><small>Por mês</small></div></div>
+  <div class="sbmsg"><span>✨</span><p>${msg}</p></div>${edit}
+  <div class="row" style="margin-top:14px"><b>Lançar no mês</b><select data-f="subm">${MES.map((n, i) => `<option value="${i}" ${i === sm ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="b" data-act="sublancall">Lançar todas as assinaturas ativas</button></div>
+  <small style="color:var(--mut)">Cada assinatura entra como despesa na data de cobrança desse mês e não duplica o que já foi lançado.</small>
+  <h2 style="margin-top:18px">Adicionar assinatura</h2><div class="row"><select id="sbpre" data-f="sbpre"><option value="">Escolha na lista…</option>${grp('Com valor de referência', SUBP.filter(p => p.v))}${grp('Informe o valor do seu plano', SUBP.filter(p => !p.v))}<option value="__outro">Outra (digitar)</option></select>
+  <input id="sbn" placeholder="Nome" style="flex:1;min-width:140px"><input id="sbv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="sbd" type="number" min="1" max="31" placeholder="Dia" style="width:70px"><select id="sbc">${copt('')}</select><select id="sbp">${popt('')}</select><button class="b" data-act="addsub">Adicionar</button></div>
+  <small style="color:var(--mut)">Valores de referência (plano de entrada, de matérias de 2025/2026): os preços mudam, confirme o do seu plano antes de salvar.</small></div>`;
+
+  // ---- detecção (separada, no fim) ----
   const cand = subCands(), cl = cand.map((c, i) => `<div class="sug"><span><b>${esc(c.desc)}</b> · ~${brl(c.valor)} · ${c.n} meses${c.dia ? ' · dia ' + c.dia : ''}</span><button class="b" data-act="subsug" data-id="${i}">Adicionar</button></div>`).join('');
-  const kp = (l, v, extra = '', cls = '') => `<div class="card kpi"><span>${l}</span><b class="${cls}">${v}</b>${extra ? `<small style="color:var(--mut)">${extra}</small>` : ''}</div>`;
-  return `<h1>Assinaturas e benefícios</h1><div class="grid">
-  ${kp('Assinaturas por mês', brl(tS), sal > 0 ? (tS / sal * 100).toFixed(0) + '% do salário de ' + MES[ac] : '')}${kp('Benefícios por mês', brl(tB), 'VA, VR e outros recebimentos', 'pos')}
-  ${kp('Saldo fixo mensal', brl(tB - tS), 'benefícios − assinaturas', tB - tS < 0 ? 'neg' : 'pos')}${kp('Custo anual das assinaturas', brl(tS * 12), subs.length + ' ativa' + (subs.length === 1 ? '' : 's'))}
-  ${kp('Próxima cobrança', prox ? `${fmt(prox.n)} · ${esc(prox.x.nome)}` : '—', prox ? `${brl(prox.x.valor)} · ${dias(prox.n) === 0 ? 'hoje' : 'em ' + dias(prox.n) + ' dia(s)'}` : 'defina o dia de cobrança')}</div>
-  <div class="card" style="margin-bottom:14px"><h2>Novo item</h2><div class="row"><select id="sbt"><option value="sub">Assinatura (você paga)</option><option value="ben">Benefício (você recebe)</option></select>
-  <input id="sbn" placeholder="Nome (ex.: Netflix, Vale alimentação)" style="flex:1;min-width:170px"><input id="sbv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="sbd" type="number" min="1" max="31" placeholder="Dia" style="width:70px">
-  <select id="sbc">${copt('')}</select><select id="sbp">${popt('')}</select><button class="b" data-act="addsub">Adicionar</button></div>
-  <small style="color:var(--mut)">Categoria e pagamento valem para assinaturas (usados ao lançar no mês). Benefícios são só para controle: não entram no saldo do mês.</small></div>
-  ${cl ? `<div class="card" style="margin-bottom:14px"><h2>Detectados no seu histórico</h2><small style="color:var(--mut)">Gastos que se repetem em 3 meses ou mais com valor parecido. Parcelamentos ficam de fora.</small>${cl}</div>` : ''}
-  <div class="card"><div class="row"><h2 style="margin:0">Seus itens</h2><span style="flex:1"></span><label>Lançar no mês <select data-f="subm">${MES.map((n, i) => `<option value="${i}" ${i === sm ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="b" data-act="sublancall">Lançar todas as assinaturas ativas</button></div>
-  <small style="color:var(--mut)">O lançamento entra como despesa com a data de cobrança desse mês e não duplica o que já foi lançado.</small>
-  <div class="scroll"><table class="sbt"><tr><th>Tipo</th><th>Nome</th><th>Valor</th><th>Dia</th><th>Próxima</th><th>Categoria</th><th>Pagamento</th><th>Ativo</th><th></th><th></th></tr>${rows || '<tr><td colspan="10" style="color:var(--mut)">Nenhum item ainda. Adicione acima.</td></tr>'}</table></div></div>`;
+  const det = `<div class="card sbdet"><div class="row" style="margin:0"><h2 style="margin:0">🔎 Detecção automática</h2><span style="flex:1"></span>${cand.length ? `<button class="x" data-ui="sug">${sugOpen ? 'Ocultar' : 'Ver ' + cand.length + ' sugest' + (cand.length > 1 ? 'ões' : 'ão')}</button>` : ''}</div>
+  <small style="color:var(--mut)">${cand.length ? 'Gastos que se repetem em 3 meses ou mais com valor parecido. Parcelamentos ficam de fora.' : 'Nenhuma sugestão no momento.'}</small>${sugOpen && cand.length ? cl : ''}</div>`;
+  return `<h1>Assinaturas e benefícios</h1>${top}${benSec}${subSec}${det}`;
 }
 
 function catsV() {
@@ -678,8 +721,9 @@ const ACT = {
     novos.forEach(x => S.sim.itens.push({ id: uid(), desc: x.desc || cat(x.cat)?.name || 'Gasto', valor: +x.valor, on: true, from: 'mx:' + x.id }));
     sgpick = false;
   },
-  addsub() { const n = (val('#sbn') || '').trim(); if (n) S.subs.push({ id: uid(), tipo: val('#sbt') || 'sub', nome: n, valor: +val('#sbv') || 0, dia: +val('#sbd') || '', cat: val('#sbc') || '', pag: val('#sbp') || '', ativo: true }); },
-  delsub(d) { S.subs = S.subs.filter(x => x.id !== d.id); },
+  addsub() { const n = (val('#sbn') || '').trim(); if (n) S.subs.push({ id: uid(), tipo: 'sub', nome: n, valor: +val('#sbv') || 0, dia: +val('#sbd') || '', cat: val('#sbc') || '', pag: val('#sbp') || '', ativo: true }); },
+  addben() { const n = (val('#bfn') || '').trim(); if (n) S.subs.push({ id: uid(), tipo: 'ben', nome: n, valor: +val('#bfv') || 0, dia: +val('#bfd') || '', cat: '', pag: '', ativo: true }); },
+  delsub(d) { S.subs = S.subs.filter(x => x.id !== d.id); if (subEdit === d.id) subEdit = null; },
   subsug(d) { const c = subCands()[+d.id]; if (c) S.subs.push({ id: uid(), tipo: 'sub', nome: c.desc, valor: c.valor, dia: c.dia || '', cat: c.cat || '', pag: c.pag || '', ativo: true }); },
   sublanc(d) { const x = S.subs.find(q => q.id === d.id), sm = subM ?? Math.max(0, ACTM()); if (x && !lancSub(x, sm)) alert(`"${x.nome}" já foi lançada em ${MES[sm]}.`); },
   sublancall() {
@@ -736,7 +780,7 @@ const ACT = {
   }
 };
 const goto = v => { if (v === 'mes') { open = true; mi = Math.max(0, ACTM()); } view = v; if (v === 'share' && user) loadShared().then(render); };
-const UI = { go: d => goto(d.v), gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
+const UI = { go: d => goto(d.v), sbe: d => { subEdit = subEdit === d.id ? null : d.id; }, sug: () => { sugOpen = !sugOpen; }, gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
   pdot: d => { const a = plan.marc, m = +d.m, i = a.indexOf(m); i < 0 ? a.push(m) : a.splice(i, 1); },
   plnew: () => { plan = newPlan(); },
   cmp: () => { cmpOn = !cmpOn; },
@@ -757,6 +801,8 @@ $('#main').onchange = e => {
   if (f === 'priv') { PRIV = t.checked; localStorage.setItem('fin_priv', PRIV ? '1' : '0'); return render(); }
   if (viewing) return render();
   if (f === 'subm') { subM = +t.value; return render(); }
+  if (f === 'sbpre') { const p = SUBP.find(q => q.n === t.value); drf.sbpre = t.value; drf.sbn = p ? p.n : ''; drf.sbv = p && p.v ? String(p.v) : ''; drf.sbc = p ? catByHint(p.h) : ''; return render(); }
+  if (f === 'bfpre') { drf.bfpre = t.value; drf.bfn = t.value && t.value !== '__outro' ? t.value : ''; return render(); }
   if (/^sb[tnvdcpa]$/.test(f)) { const x = S.subs.find(q => q.id === t.dataset.id); if (x) { if (f === 'sbt') x.tipo = t.value; else if (f === 'sbn') x.nome = t.value; else if (f === 'sbv') x.valor = +t.value; else if (f === 'sbd') x.dia = +t.value || ''; else if (f === 'sbc') x.cat = t.value; else if (f === 'sbp') x.pag = t.value; else x.ativo = t.checked; save(); } return render(); }
   if (f.startsWith('gd_')) { gd[f.slice(3)] = t.value; return render(); }
   if (f.startsWith('pl_')) { plan[f.slice(3)] = t.value; return render(); }
