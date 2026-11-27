@@ -184,3 +184,7 @@ body.priv input[type=number]:not(:focus){filter:blur(6px)}
 .sbt .ic{font-size:20px;width:34px;text-align:center}
 .sbdet{border-style:dashed;background:transparent}.sbdet .sug{margin-top:4px}
 @media(max-width:720px){.sbtop{grid-template-columns:1fr;gap:14px}.sbtop .dv{height:1px;width:auto}.sbcard{flex-basis:138px}}
+
+/* ---- v6 ---- */
+.sbh .hr2{display:flex;align-items:center;gap:12px}button.b.sm{padding:6px 12px;font-size:13px}
+.addf{background:var(--in);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}.addf .row{margin-bottom:8px}

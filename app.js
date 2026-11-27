@@ -42,7 +42,7 @@ const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []
   if (!s.subsMig) { s.notes.vals.forEach(v => { const dm = String(v.dia || '').match(/\d{1,2}/); s.subs.push({ id: v.id || uid(), tipo: 'ben', nome: v.desc, valor: +v.valor || 0, dia: dm ? +dm[0] : '', cat: '', pag: '', ativo: true, nota: v.dia || '' }); }); s.notes.vals = []; s.subsMig = true; } return s; };
 
 let S = fix(JSON.parse(localStorage.getItem('fin26') || 'null') || DEF());
-let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, subM = null, subEdit = null, sugOpen = false, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
+let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, cardSel = 0, benForm = false, subForm = false, subM = null, subEdit = null, sugOpen = false, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
 const M = i => MY(YR, i);
 const cat = id => S.cats.find(c => c.id === id);
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
@@ -433,10 +433,10 @@ function subsV() {
     return `<tr class="${x.ativo === false ? 'off' : ''}"><td class="ic">${benIcon(x.nome)}</td><td><input data-f="sbn" ${id} value="${esc(x.nome)}">${x.nota ? `<small class="sbo">${esc(x.nota)}</small>` : ''}</td>
     <td><input type="number" step="0.01" data-f="sbv" ${id} value="${x.valor || ''}"></td><td><input type="number" min="1" max="31" data-f="sbd" ${id} value="${x.dia || ''}" style="width:62px"></td>
     <td>${n ? `${fmt(n)} <small style="color:var(--mut)">${em(n)}</small>` : '—'}</td><td><input type="checkbox" data-f="sba" ${id} ${x.ativo !== false ? 'checked' : ''}></td><td><button class="x" data-act="delsub" ${id} title="Remover">✕</button></td></tr>`; }).join('');
-  const benSec = `<div class="card sec"><div class="sbh"><span>💰 Seus benefícios</span><span class="cnt">${bens.length} ativo${bens.length === 1 ? '' : 's'}</span></div>
-  <div class="row"><select id="bfpre" data-f="bfpre"><option value="">Escolha um benefício…</option>${BENP.map(n => `<option>${n}</option>`).join('')}<option value="__outro">Outro (digitar)</option></select>
-  <input id="bfn" placeholder="Nome do benefício" style="flex:1;min-width:150px"><input id="bfv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="bfd" type="number" min="1" max="31" placeholder="Dia" style="width:70px"><button class="b" data-act="addben">Adicionar</button></div>
-  <div class="scroll"><table class="sbt"><tr><th></th><th>Benefício</th><th>Valor</th><th>Dia</th><th>Próximo recebimento</th><th>Ativo</th><th></th></tr>${brow || '<tr><td colspan="7" style="color:var(--mut)">Nenhum benefício ainda. Escolha um acima e informe o valor.</td></tr>'}</table></div>
+  const benSec = `<div class="card sec"><div class="sbh"><span>💰 Seus benefícios</span><span class="hr2"><span class="cnt">${bens.length} ativo${bens.length === 1 ? '' : 's'}</span><button class="b sm" data-ui="bform">${benForm ? '✕ Cancelar' : '+ Adicionar benefício'}</button></span></div>
+  ${benForm ? `<div class="addf"><div class="row"><select id="bfpre" data-f="bfpre"><option value="">Escolha um benefício…</option>${BENP.map(n => `<option>${n}</option>`).join('')}<option value="__outro">Outro (digitar)</option></select>
+  <input id="bfn" placeholder="Nome do benefício" style="flex:1;min-width:150px"><input id="bfv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="bfd" type="number" min="1" max="31" placeholder="Dia" style="width:70px"><button class="b" data-act="addben">Adicionar</button></div></div>` : ''}
+  <div class="scroll"><table class="sbt"><tr><th></th><th>Benefício</th><th>Valor</th><th>Dia</th><th>Próximo recebimento</th><th>Ativo</th><th></th></tr>${brow || '<tr><td colspan="7" style="color:var(--mut)">Nenhum benefício ainda. Toque em "+ Adicionar benefício".</td></tr>'}</table></div>
   <small style="color:var(--mut)">Benefícios são só para controle: não entram no saldo do mês.</small></div>`;
 
   // ---- assinaturas (estilo Pierre) ----
@@ -445,7 +445,7 @@ function subsV() {
     const chip = x.ativo === false ? 'PAUSADA' : d === null ? 'SEM DATA' : d === 0 ? 'HOJE' : d <= 7 ? `EM ${d} DIA${d > 1 ? 'S' : ''}` : `${n.getDate()} DE ${MON3[n.getMonth()]}`;
     return `<button class="sbcard ${subEdit === x.id ? 'sel' : ''} ${x.ativo === false ? 'off' : ''}" data-ui="sbe" data-id="${x.id}"><span class="sbi" style="background:${lk.c}22;border-color:${lk.c}66">${lk.i}</span><small>${esc(x.nome)}</small><b>${x.valor ? brl(x.valor) : 'Sem valor'}</b><u class="${soon ? 'soon' : ''}">${chip}</u></button>`; }).join('');
   const due = nx(subs).filter(r => dias(r.n) <= 7);
-  const msg = !subs.length ? 'Escolha uma assinatura na lista abaixo para acompanhar as cobranças.'
+  const msg = !subs.length ? 'Toque em "+ Adicionar assinatura" para acompanhar as cobranças.'
     : due.length ? `Sua assinatura de ${esc(due[0].x.nome.split(' · ')[0])} será paga ${em(due[0].n)}.${due[0].x.pag ? ' Forma de pagamento: ' + esc(due[0].x.pag) + '.' : ''}${due.length > 1 ? ` Mais ${due.length - 1} ${due.length > 2 ? 'vencem' : 'vence'} nos próximos 7 dias.` : ''} Tudo certo.`
     : proxS ? `Nenhuma cobrança nos próximos 7 dias. A próxima é ${esc(proxS.x.nome)}, ${em(proxS.n)} (${fmt(proxS.n)}).` : 'Informe o dia de cobrança de cada assinatura para ver os avisos.';
   const ed = subEdit && L.find(q => q.id === subEdit && q.tipo !== 'ben'), id = ed ? `data-id="${ed.id}"` : '';
@@ -454,15 +454,17 @@ function subsV() {
     <label>Categoria <select data-f="sbc" ${id}>${copt(ed.cat)}</select></label><label>Pagamento <select data-f="sbp" ${id}>${popt(ed.pag)}</select></label><label class="chk"><input type="checkbox" data-f="sba" ${id} ${ed.ativo !== false ? 'checked' : ''}> Ativa</label></div>
     <div class="row"><button class="b" data-act="sublanc" ${id}>Lançar em ${MES[sm]}</button><button class="x" data-act="delsub" ${id}>🗑 Remover</button></div></div>` : '';
   const grp = (t, ar) => `<optgroup label="${t}">${ar.map(p => `<option value="${p.n}">${p.n}${p.v ? ' · ref. R$ ' + p.v.toFixed(2).replace('.', ',') : ''}</option>`).join('')}</optgroup>`;
-  const subSec = `<div class="card sec"><div class="sbh"><span>🔁 Suas assinaturas</span><span class="cnt">${subs.length} assinatura${subs.length === 1 ? '' : 's'} ›</span></div>
+  const subAddForm = `<div class="addf"><div class="row"><select id="sbpre" data-f="sbpre"><option value="">Escolha na lista…</option>${grp('Com valor de referência', SUBP.filter(p => p.v))}${grp('Informe o valor do seu plano', SUBP.filter(p => !p.v))}<option value="__outro">Outra (digitar)</option></select>
+  <input id="sbn" placeholder="Nome" style="flex:1;min-width:140px"><input id="sbv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="sbd" type="number" min="1" max="31" placeholder="Dia" style="width:70px"><select id="sbc">${copt('')}</select><select id="sbp">${popt('')}</select><button class="b" data-act="addsub">Adicionar</button></div>
+  <small style="color:var(--mut)">Valores de referência (plano de entrada, de matérias de 2025/2026): os preços mudam, confirme o do seu plano antes de salvar.</small></div>`;
+  const subSec = `<div class="card sec"><div class="sbh"><span>🔁 Suas assinaturas</span><span class="hr2"><span class="cnt">${subs.length} assinatura${subs.length === 1 ? '' : 's'}</span><button class="b sm" data-ui="sform">${subForm ? '✕ Cancelar' : '+ Adicionar assinatura'}</button></span></div>
+  ${subForm ? subAddForm : ''}
   ${cards ? `<div class="sbcar">${cards}</div>` : ''}
   <div class="sbtot"><div><b>${brl(tS * 12)}</b><small>Por ano</small></div><div class="r"><b>${brl(tS)}</b><small>Por mês</small></div></div>
   <div class="sbmsg"><span>✨</span><p>${msg}</p></div>${edit}
   <div class="row" style="margin-top:14px"><b>Lançar no mês</b><select data-f="subm">${MES.map((n, i) => `<option value="${i}" ${i === sm ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="b" data-act="sublancall">Lançar todas as assinaturas ativas</button></div>
   <small style="color:var(--mut)">Cada assinatura entra como despesa na data de cobrança desse mês e não duplica o que já foi lançado.</small>
-  <h2 style="margin-top:18px">Adicionar assinatura</h2><div class="row"><select id="sbpre" data-f="sbpre"><option value="">Escolha na lista…</option>${grp('Com valor de referência', SUBP.filter(p => p.v))}${grp('Informe o valor do seu plano', SUBP.filter(p => !p.v))}<option value="__outro">Outra (digitar)</option></select>
-  <input id="sbn" placeholder="Nome" style="flex:1;min-width:140px"><input id="sbv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="sbd" type="number" min="1" max="31" placeholder="Dia" style="width:70px"><select id="sbc">${copt('')}</select><select id="sbp">${popt('')}</select><button class="b" data-act="addsub">Adicionar</button></div>
-  <small style="color:var(--mut)">Valores de referência (plano de entrada, de matérias de 2025/2026): os preços mudam, confirme o do seu plano antes de salvar.</small></div>`;
+  </div>`;
 
   // ---- detecção (separada, no fim) ----
   const cand = subCands(), cl = cand.map((c, i) => `<div class="sug"><span><b>${esc(c.desc)}</b> · ~${brl(c.valor)} · ${c.n} meses${c.dia ? ' · dia ' + c.dia : ''}</span><button class="b" data-act="subsug" data-id="${i}">Adicionar</button></div>`).join('');
@@ -471,6 +473,7 @@ function subsV() {
   return `<h1>Assinaturas e benefícios</h1>${top}${benSec}${subSec}${det}`;
 }
 
+const csel = () => Math.max(0, Math.min(cardSel, S.cards.length - 1));
 function catsV() {
   const prow = S.pags.map((p, i) => `<tr><td><input data-f="pname" data-id="${i}" value="${esc(p)}"></td><td><button class="x" data-act="delpag" data-id="${i}">✕</button></td></tr>`).join('');
   const rows = S.cats.map(c => `<tr><td><input type="color" data-f="ccolor" data-id="${c.id}" value="${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#94a3b8'}"></td><td><input data-f="cname" data-id="${c.id}" value="${esc(c.name)}"></td>
@@ -478,8 +481,10 @@ function catsV() {
   return `<h1>Categorias</h1><div class="catg"><div class="card"><div class="row"><input type="color" id="ncc" value="#22c55e"><input id="ncn" placeholder="Nova categoria"><button class="b" data-act="addcat">Adicionar</button></div>
   <div class="scroll"><table class="ct"><tr><th>Cor</th><th>Nome</th><th class="n">Limite mensal (R$)</th><th>Tipo</th><th>Como aparece no Mês</th><th></th></tr>${rows}</table></div></div>
   <div class="card"><h2>Formas de pagamento</h2><div class="row"><input id="npg" placeholder="Nova forma de pagamento"><button class="b" data-act="addpag">Adicionar</button></div><div class="scroll"><table class="ct"><tr><th>Nome</th><th></th></tr>${prow}</table></div></div>
-  <div class="card"><h2>Cartões (parcelamentos)</h2><div class="row"><input type="color" id="ncdc" value="#8a05be"><input id="ncd" placeholder="Novo cartão"><button class="b" data-act="addcard">Adicionar</button></div>
-  <div class="scroll"><table class="ct"><tr><th>Cor da borda</th><th>Nome</th><th></th></tr>${S.cards.map((c, i) => `<tr><td><input type="color" data-f="cdcolor" data-id="${i}" value="${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#94a3b8'}"></td><td><input data-f="cdname" data-id="${i}" value="${esc(c.name)}"></td><td><button class="x" data-act="delcard" data-id="${i}" title="Remover cartão">✕</button></td></tr>`).join('')}</table></div></div></div>`;
+  <div class="card"><h2>Cartões (parcelamentos)</h2>
+  <div class="row"><select data-f="cardsel" style="flex:1;min-width:150px">${S.cards.map((c, i) => `<option value="${i}" ${i === csel() ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+  ${S.cards.length ? `<div class="row"><input type="color" data-f="cdcolor" data-id="${csel()}" value="${/^#[0-9a-f]{6}$/i.test(S.cards[csel()].color) ? S.cards[csel()].color : '#94a3b8'}"><input data-f="cdname" data-id="${csel()}" value="${esc(S.cards[csel()].name)}" style="flex:1;min-width:120px"><button class="x" data-act="delcard" data-id="${csel()}" title="Remover cartão">✕ Remover</button></div><small style="color:var(--mut)">Escolha um cartão na lista para trocar a cor da borda, renomear ou remover.</small>` : '<small style="color:var(--mut)">Nenhum cartão cadastrado.</small>'}
+  <h2 style="margin-top:16px">Novo cartão</h2><div class="row"><input type="color" id="ncdc" value="#8a05be"><input id="ncd" placeholder="Nome do novo cartão" style="flex:1;min-width:120px"><button class="b" data-act="addcard">Adicionar</button></div></div></div>`;
 }
 
 function loginV() {
@@ -721,8 +726,8 @@ const ACT = {
     novos.forEach(x => S.sim.itens.push({ id: uid(), desc: x.desc || cat(x.cat)?.name || 'Gasto', valor: +x.valor, on: true, from: 'mx:' + x.id }));
     sgpick = false;
   },
-  addsub() { const n = (val('#sbn') || '').trim(); if (n) S.subs.push({ id: uid(), tipo: 'sub', nome: n, valor: +val('#sbv') || 0, dia: +val('#sbd') || '', cat: val('#sbc') || '', pag: val('#sbp') || '', ativo: true }); },
-  addben() { const n = (val('#bfn') || '').trim(); if (n) S.subs.push({ id: uid(), tipo: 'ben', nome: n, valor: +val('#bfv') || 0, dia: +val('#bfd') || '', cat: '', pag: '', ativo: true }); },
+  addsub() { const n = (val('#sbn') || '').trim(); if (n) { S.subs.push({ id: uid(), tipo: 'sub', nome: n, valor: +val('#sbv') || 0, dia: +val('#sbd') || '', cat: val('#sbc') || '', pag: val('#sbp') || '', ativo: true }); subForm = false; } },
+  addben() { const n = (val('#bfn') || '').trim(); if (n) { S.subs.push({ id: uid(), tipo: 'ben', nome: n, valor: +val('#bfv') || 0, dia: +val('#bfd') || '', cat: '', pag: '', ativo: true }); benForm = false; } },
   delsub(d) { S.subs = S.subs.filter(x => x.id !== d.id); if (subEdit === d.id) subEdit = null; },
   subsug(d) { const c = subCands()[+d.id]; if (c) S.subs.push({ id: uid(), tipo: 'sub', nome: c.desc, valor: c.valor, dia: c.dia || '', cat: c.cat || '', pag: c.pag || '', ativo: true }); },
   sublanc(d) { const x = S.subs.find(q => q.id === d.id), sm = subM ?? Math.max(0, ACTM()); if (x && !lancSub(x, sm)) alert(`"${x.nome}" já foi lançada em ${MES[sm]}.`); },
@@ -771,8 +776,8 @@ const ACT = {
     if (i < 0) S.plans.push(q); else S.plans[i] = q; plan = JSON.parse(JSON.stringify(q));
   },
   pldel(d) { if (confirm('Excluir este plano?')) { S.plans = S.plans.filter(x => x.id !== d.id); if (plan.id === d.id) plan.id = null; } },
-  addcard() { const n = (val('#ncd') || '').trim(); if (n && !S.cards.some(c => c.name.toLowerCase() === n.toLowerCase())) S.cards.push({ name: n, color: val('#ncdc') || '#94a3b8' }); },
-  delcard(d) { const n = S.cards[+d.id]?.name; S.cards.splice(+d.id, 1); Object.keys(S.parcCard).forEach(k => { if (S.parcCard[k] === n) delete S.parcCard[k]; }); },
+  addcard() { const n = (val('#ncd') || '').trim(); if (n && !S.cards.some(c => c.name.toLowerCase() === n.toLowerCase())) { S.cards.push({ name: n, color: val('#ncdc') || '#94a3b8' }); cardSel = S.cards.length - 1; } },
+  delcard(d) { cardSel = 0; const n = S.cards[+d.id]?.name; S.cards.splice(+d.id, 1); Object.keys(S.parcCard).forEach(k => { if (S.parcCard[k] === n) delete S.parcCard[k]; }); },
   addcat() { const n = val('#ncn').trim(); if (n) S.cats.push({ id: uid(), name: n, color: val('#ncc'), saving: false }); },
   delcat(d) {
     if (MES.some((_, i) => M(i).tx.some(x => x.cat === d.id))) return alert('Esta categoria tem lançamentos. Mova-os antes de excluir.');
@@ -780,7 +785,7 @@ const ACT = {
   }
 };
 const goto = v => { if (v === 'mes') { open = true; mi = Math.max(0, ACTM()); } view = v; if (v === 'share' && user) loadShared().then(render); };
-const UI = { go: d => goto(d.v), sbe: d => { subEdit = subEdit === d.id ? null : d.id; }, sug: () => { sugOpen = !sugOpen; }, gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
+const UI = { go: d => goto(d.v), bform: () => { benForm = !benForm; drf = {}; }, sform: () => { subForm = !subForm; drf = {}; }, sbe: d => { subEdit = subEdit === d.id ? null : d.id; }, sug: () => { sugOpen = !sugOpen; }, gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
   pdot: d => { const a = plan.marc, m = +d.m, i = a.indexOf(m); i < 0 ? a.push(m) : a.splice(i, 1); },
   plnew: () => { plan = newPlan(); },
   cmp: () => { cmpOn = !cmpOn; },
@@ -800,6 +805,7 @@ $('#main').onchange = e => {
   const t = e.target, f = t.dataset.f; if (!f) return;
   if (f === 'priv') { PRIV = t.checked; localStorage.setItem('fin_priv', PRIV ? '1' : '0'); return render(); }
   if (viewing) return render();
+  if (f === 'cardsel') { cardSel = +t.value; return render(); }
   if (f === 'subm') { subM = +t.value; return render(); }
   if (f === 'sbpre') { const p = SUBP.find(q => q.n === t.value); drf.sbpre = t.value; drf.sbn = p ? p.n : ''; drf.sbv = p && p.v ? String(p.v) : ''; drf.sbc = p ? catByHint(p.h) : ''; return render(); }
   if (f === 'bfpre') { drf.bfpre = t.value; drf.bfn = t.value && t.value !== '__outro' ? t.value : ''; return render(); }
@@ -967,6 +973,7 @@ document.body.insertAdjacentHTML('beforeend', `<button id="qkf" aria-label="Lan�
 <div id="qkm" hidden><div class="qb"><div class="bar"><h2 class="hg" style="margin:0">⚡ Lançamento rápido</h2><button class="x" id="qkx" aria-label="Fechar">✕</button></div>
 <input id="qkt" autocomplete="off" placeholder="Ex.: Uber 25 pix · pix mercado 150 ontem · almoço 32,50 crédito dia 12">
 <small class="qh">Entendo valor, descrição, pagamento (PIX, crédito, débito, dinheiro…), data (hoje, ontem, dia 12, 12/11, sábado) e a categoria pelo seu histórico. Revise os campos antes de adicionar.</small>
+<small class="qh">Lança no mês ativo: <b id="qkam" style="color:var(--g)"></b></small>
 <div class="qg"><label>Data<input id="qkd" type="date"></label><label>Valor<input id="qkv" type="number" step="0.01"></label><label class="qw">Descrição<input id="qkn"></label><label>Pagamento<select id="qkg"></select></label><label>Categoria<select id="qkc"></select></label></div>
 <div class="row" style="margin:12px 0 0"><button class="b" id="qka">Adicionar</button><button class="x" id="qkcl">Cancelar</button></div></div></div><div id="qktoast" hidden></div>`);
 function qFill() {
@@ -978,14 +985,15 @@ function qOpen() {
   if (viewing || (fb && !user)) return;
   qEl('qkg').innerHTML = S.pags.map(p => `<option>${esc(p)}</option>`).join('');
   qEl('qkc').innerHTML = S.cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  qEl('qkam').textContent = MES[Math.max(0, ACTM())] + ' ' + YR;
   qEl('qkt').value = ''; qFill(); qEl('qkm').hidden = false; setTimeout(() => qEl('qkt').focus(), 30);
 }
 const qClose = () => { qEl('qkm').hidden = true; };
 function qAdd() {
   const v = +qEl('qkv').value; if (!(v > 0)) return alert('Não encontrei o valor. Ex.: "Uber 25 pix".');
-  const date = qEl('qkd').value || todayStr(), y = +date.slice(0, 4), m = +date.slice(5, 7) - 1;
-  (y === 2026 || y === 2027 ? MY(y, m) : M(mi)).tx.push({ id: uid(), date, valor: v, pag: qEl('qkg').value, cat: qEl('qkc').value, desc: qEl('qkn').value.trim() });
-  save(); qClose(); render(); toast(`Adicionado em ${MES[m]}: ${brl(v)} · ${qEl('qkn').value.trim() || cat(qEl('qkc').value)?.name || ''}`);
+  const date = qEl('qkd').value || todayStr(), am = Math.max(0, ACTM());
+  M(am).tx.push({ id: uid(), date, valor: v, pag: qEl('qkg').value, cat: qEl('qkc').value, desc: qEl('qkn').value.trim() });
+  save(); qClose(); render(); toast(`Adicionado em ${MES[am]}: ${brl(v)} · ${qEl('qkn').value.trim() || cat(qEl('qkc').value)?.name || ''}`);
 }
 qEl('qkf').onclick = qOpen; qEl('qkx').onclick = qClose; qEl('qkcl').onclick = qClose; qEl('qka').onclick = qAdd; qEl('qkt').oninput = qFill;
 qEl('qkm').onclick = e => { if (e.target.id === 'qkm') qClose(); };
