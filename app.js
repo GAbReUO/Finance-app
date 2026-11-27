@@ -428,15 +428,26 @@ function subsV() {
     ${kp('Próxima cobrança', proxS ? `${fmt(proxS.n)} · ${esc(proxS.x.nome)}` : '—', proxS ? `${brl(proxS.x.valor)} · ${em(proxS.n)}` : 'defina o dia de cobrança', '', 'full')}</div></div></div>`;
 
   // ---- benefícios ----
-  const bl = L.filter(x => x.tipo === 'ben').sort((a, b) => (+a.dia || 99) - (+b.dia || 99));
-  const brow = bl.map(x => { const n = nextD(x), id = `data-id="${x.id}"`;
-    return `<tr class="${x.ativo === false ? 'off' : ''}"><td class="ic">${benIcon(x.nome)}</td><td><input data-f="sbn" ${id} value="${esc(x.nome)}">${x.nota ? `<small class="sbo">${esc(x.nota)}</small>` : ''}</td>
-    <td><input type="number" step="0.01" data-f="sbv" ${id} value="${x.valor || ''}"></td><td><input type="number" min="1" max="31" data-f="sbd" ${id} value="${x.dia || ''}" style="width:62px"></td>
-    <td>${n ? `${fmt(n)} <small style="color:var(--mut)">${em(n)}</small>` : '—'}</td><td><input type="checkbox" data-f="sba" ${id} ${x.ativo !== false ? 'checked' : ''}></td><td><button class="x" data-act="delsub" ${id} title="Remover">✕</button></td></tr>`; }).join('');
+  const bl = L.filter(x => x.tipo === 'ben').map(x => ({ x, n: nextD(x) })).sort((p, q) => (p.x.ativo === false) - (q.x.ativo === false) || (p.n ? p.n : 9e15) - (q.n ? q.n : 9e15));
+  const benCol = nome => { const k = nz(nome); return /aliment/.test(k) ? '#22c55e' : /refei/.test(k) ? '#f59e0b' : /transp/.test(k) ? '#3b82f6' : /home|office/.test(k) ? '#a855f7' : /bolsa|auxilio/.test(k) ? '#14b8a6' : /saude/.test(k) ? '#ef4444' : /plr|bonus/.test(k) ? '#eab308' : '#22c55e'; };
+  const bcards = bl.map(({ x, n }) => {
+    const d = n ? dias(n) : null, soon = x.ativo !== false && d !== null && d <= 7, c = benCol(x.nome);
+    const chip = x.ativo === false ? 'PAUSADO' : d === null ? 'SEM DATA' : d === 0 ? 'HOJE' : d <= 7 ? `EM ${d} DIA${d > 1 ? 'S' : ''}` : `${n.getDate()} DE ${MON3[n.getMonth()]}`;
+    return `<button class="sbcard ${subEdit === x.id ? 'sel' : ''} ${x.ativo === false ? 'off' : ''}" data-ui="sbe" data-id="${x.id}"><span class="sbi" style="background:${c}22;border-color:${c}66">${benIcon(x.nome)}</span><small>${esc(x.nome)}</small><b>${x.valor ? brl(x.valor) : 'Sem valor'}</b><u class="${soon ? 'soon' : ''}">${chip}</u></button>`;
+  }).join('');
+  const dueB = nx(bens).filter(r => dias(r.n) <= 7);
+  const bmsg = !bens.length ? 'Toque em "+ Adicionar benefício" para acompanhar os recebimentos.'
+    : dueB.length ? `Seu benefício ${esc(dueB[0].x.nome)} será recebido ${em(dueB[0].n)}${dueB.length > 1 ? `. Mais ${dueB.length - 1} ${dueB.length > 2 ? 'caem' : 'cai'} nos próximos 7 dias` : ''}.`
+    : proxB ? `Nenhum recebimento nos próximos 7 dias. O próximo é ${esc(proxB.x.nome)}, ${em(proxB.n)} (${fmt(proxB.n)}).` : 'Informe o dia de recebimento de cada benefício para ver os avisos.';
+  const edB = subEdit && L.find(q => q.id === subEdit && q.tipo === 'ben'), idb = edB ? `data-id="${edB.id}"` : '';
+  const editB = edB ? `<div class="card sbed"><div class="row"><b>${benIcon(edB.nome)} ${esc(edB.nome)}</b><span style="flex:1"></span><button class="x" data-ui="sbe" data-id="${edB.id}">Fechar ✕</button></div>
+    <div class="row"><label>Nome <input data-f="sbn" ${idb} value="${esc(edB.nome)}"></label><label>Valor <input type="number" step="0.01" data-f="sbv" ${idb} value="${edB.valor || ''}" style="width:100px"></label><label>Dia <input type="number" min="1" max="31" data-f="sbd" ${idb} value="${edB.dia || ''}" style="width:70px"></label><label class="chk"><input type="checkbox" data-f="sba" ${idb} ${edB.ativo !== false ? 'checked' : ''}> Ativo</label></div>
+    <div class="row"><button class="x" data-act="delsub" ${idb}>🗑 Remover</button></div></div>` : '';
   const benSec = `<div class="card sec"><div class="sbh"><span>💰 Seus benefícios</span><span class="hr2"><span class="cnt">${bens.length} ativo${bens.length === 1 ? '' : 's'}</span><button class="b sm" data-ui="bform">${benForm ? '✕ Cancelar' : '+ Adicionar benefício'}</button></span></div>
   ${benForm ? `<div class="addf"><div class="row"><select id="bfpre" data-f="bfpre"><option value="">Escolha um benefício…</option>${BENP.map(n => `<option>${n}</option>`).join('')}<option value="__outro">Outro (digitar)</option></select>
   <input id="bfn" placeholder="Nome do benefício" style="flex:1;min-width:150px"><input id="bfv" type="number" step="0.01" placeholder="Valor" style="width:100px"><input id="bfd" type="number" min="1" max="31" placeholder="Dia" style="width:70px"><button class="b" data-act="addben">Adicionar</button></div></div>` : ''}
-  <div class="scroll"><table class="sbt"><tr><th></th><th>Benefício</th><th>Valor</th><th>Dia</th><th>Próximo recebimento</th><th>Ativo</th><th></th></tr>${brow || '<tr><td colspan="7" style="color:var(--mut)">Nenhum benefício ainda. Toque em "+ Adicionar benefício".</td></tr>'}</table></div>
+  ${bcards ? `<div class="sbcar">${bcards}</div>` : ''}
+  <div class="sbmsg"><span>✨</span><p>${bmsg}</p></div>${editB}
   <small style="color:var(--mut)">Benefícios são só para controle: não entram no saldo do mês.</small></div>`;
 
   // ---- assinaturas (estilo Pierre) ----
@@ -460,7 +471,6 @@ function subsV() {
   const subSec = `<div class="card sec"><div class="sbh"><span>🔁 Suas assinaturas</span><span class="hr2"><span class="cnt">${subs.length} assinatura${subs.length === 1 ? '' : 's'}</span><button class="b sm" data-ui="sform">${subForm ? '✕ Cancelar' : '+ Adicionar assinatura'}</button></span></div>
   ${subForm ? subAddForm : ''}
   ${cards ? `<div class="sbcar">${cards}</div>` : ''}
-  <div class="sbtot"><div><b>${brl(tS * 12)}</b><small>Por ano</small></div><div class="r"><b>${brl(tS)}</b><small>Por mês</small></div></div>
   <div class="sbmsg"><span>✨</span><p>${msg}</p></div>${edit}
   <div class="row" style="margin-top:14px"><b>Lançar no mês</b><select data-f="subm">${MES.map((n, i) => `<option value="${i}" ${i === sm ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="b" data-act="sublancall">Lançar todas as assinaturas ativas</button></div>
   <small style="color:var(--mut)">Cada assinatura entra como despesa na data de cobrança desse mês e não duplica o que já foi lançado.</small>
