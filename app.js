@@ -18,6 +18,7 @@ function sal(i) {
   return m.modo === 'quinzenal' ? f(m.q1) + f(m.q2) : m.modo === 'semanal' ? f(m.nsem ?? wk(i)) * f(m.vsem) : f(m.saldo);
 }
 function ACTM() { let r = -1; for (let i = 0; i < 12; i++) if (sal(i) > 0) r = i; return r >= 0 ? r : YR === 2026 ? new Date().getMonth() : -1; }
+function gAct() { for (const y of [2027, 2026]) { const r = inY(y, () => { let k = -1; for (let i = 0; i < 12; i++) if (sal(i) > 0) k = i; return k; }); if (r >= 0) return { y, i: r }; } return { y: 2026, i: new Date().getMonth() }; }
 const ERR = e => ({ 'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/email-already-in-use': 'Este e-mail já tem conta.', 'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.', 'auth/invalid-email': 'E-mail inválido.' }[e.code] || e.message);
 const DEF = () => ({
   cats: [['Alimentação', '#f59e0b'], ['Transporte', '#3b82f6'], ['Reserva', '#22c55e', 1], ['Parcelados', '#8b5cf6'],
@@ -42,6 +43,7 @@ const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []
   if (!s.subsMig) { s.notes.vals.forEach(v => { const dm = String(v.dia || '').match(/\d{1,2}/); s.subs.push({ id: v.id || uid(), tipo: 'ben', nome: v.desc, valor: +v.valor || 0, dia: dm ? +dm[0] : '', cat: '', pag: '', ativo: true, nota: v.dia || '' }); }); s.notes.vals = []; s.subsMig = true; } return s; };
 
 let S = fix(JSON.parse(localStorage.getItem('fin26') || 'null') || DEF());
+YR = gAct().y;
 let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, txForm = false, xForm = false, rForm = false, cardSel = 0, benForm = false, subForm = false, subM = null, subEdit = null, sugOpen = false, ppick = false, spick = false, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
 const M = i => MY(YR, i);
 const cat = id => S.cats.find(c => c.id === id);
@@ -109,7 +111,7 @@ async function initFb() {
     if (us) {
       try {
         const s = await fb.getDoc(fb.doc(fb.db, 'users', us.uid, 'app', 'state'));
-        if (s.exists()) { S = load(s.data(), 'state'); bnames.state = S.nome; mi = Math.max(0, ACTM()); localStorage.setItem('fin26', JSON.stringify(S)); status('☁ Dados carregados da nuvem'); }
+        if (s.exists()) { S = load(s.data(), 'state'); bnames.state = S.nome; YR = gAct().y; mi = Math.max(0, ACTM()); localStorage.setItem('fin26', JSON.stringify(S)); status('☁ Dados carregados da nuvem'); }
         else { S.nome ??= 'Base 1'; bnames.state = S.nome; await cloud(); }
       } catch (e) { status('⚠ Erro ao acessar a nuvem: ' + (e.code || e.message), true); }
       userBox();
@@ -121,11 +123,12 @@ async function initFb() {
 
 // ---------- menu ----------
 function side() {
+  const G = gAct();
   document.querySelectorAll('.bn').forEach(e => e.textContent = viewing ? viewing.label + ' · somente leitura · ' + YR : (S.nome || '') + ' · ' + YR);
   const it = (v, l, i) => `<button data-v="${v}" class="${view === v ? 'on' : ''}">${i} <span>${l}</span></button>`;
   $('#nav').innerHTML = it('home', 'Início', '🏠') + it('dash', 'Dashboard', '📊') +
     `<button data-t="1" class="${view === 'mes' ? 'on' : ''}">🗓️ <span>Mês</span><i>${open ? '▾' : '▸'}</i></button>` +
-    (open ? `<div class="sub">${MES.map((n, i) => `<button data-m="${i}" class="${view === 'mes' && mi === i ? 'on' : ''} ${i === ACTM() ? 'now' : ''}">${n}</button>`).join('')}</div>` : '') +
+    (open ? `<div class="sub">${MES.map((n, i) => `<button data-m="${i}" class="${view === 'mes' && mi === i ? 'on' : ''} ${YR === G.y && i === G.i ? 'now' : ''}">${n}</button>`).join('')}</div>` : '') +
     it('cg', 'Controle Geral', '📋') + it('res', 'Reserva', '💰') + it('sim', 'Simulação', '🧮') + it('notes', 'Anotações', '📝') + it('parc', 'Parcelamentos', '📆') + it('subs', 'Assinaturas e benefícios', '🔁') + it('plan', 'Planejamento', '🎯') + it('cats', 'Categorias', '🏷️') + (viewing ? '' : it('share', 'Compartilhar', '🤝'));
 }
 
@@ -149,6 +152,13 @@ const RLAB = { id: 'rlab', afterDatasetsDraw(ch) {
     x.strokeText(t, px, py); x.fillText(t, px, py); x.restore();
   });
 } };
+const yAvg = (k, y) => inY(y, () => { const act = MES.map((_, i) => i).filter(i => calc(i).g > 0), f = act.find(i => catMonth(k, i) > 0); if (f === undefined) return 0; const ms = act.filter(i => i >= f); return sum(ms, i => catMonth(k, i)) / ms.length; });
+const cmpY = g => {
+  const G = gAct(), ya = g.ya ?? 2026, mb = g.mb ?? G.i, yb = g.yb ?? G.y, cs = S.cats.filter(k => g.cats.length ? g.cats.includes(k.id) : !k.saving);
+  const it = cs.map(k => ({ k, a: yAvg(k, ya), b: inY(yb, () => catMonth(k, mb)) })).filter(x => x.a > 0 || x.b > 0);
+  return { ya, mb, yb, it, la: 'Média ' + ya, lb: MES[mb] + ' ' + yb, ta: sum(it, x => x.a), tb: sum(it, x => x.b) };
+};
+const cmpSumY = g => { const { la, lb, ta, tb } = cmpY(g), d = tb - ta, pc = ta ? Math.abs(d / ta * 100).toFixed(0) + '%' : '—'; return `<div class="cmps"><span>${la} (por mês): <b>${brl(ta)}</b></span><span>${lb}: <b>${brl(tb)}</b></span><b class="${d > 0 ? 'neg' : 'pos'}">${d === 0 ? '=' : d > 0 ? '▲' : '▼'} ${pc} (${d > 0 ? '+' : '−'}${brl(Math.abs(d))})</b></div>`; };
 const cmpM = g => { const a = Math.max(0, ACTM()); return [g.m1 ?? Math.max(0, a - 1), g.m2 ?? a]; };
 const cmpData = g => {
   const [a, b] = cmpM(g), cs = S.cats.filter(k => g.cats.length ? g.cats.includes(k.id) : !k.saving);
@@ -161,6 +171,15 @@ const cmpSum = g => {
 };
 function drawChart(g) {
   if (g.type === 'area') g.type = 'line';
+  if (g.type === 'comparey') {
+    const { it, la, lb } = cmpY(g);
+    return charts.push(new Chart($('#ch_' + g.id), { type: 'bar',
+      data: { labels: it.map(x => x.k.name), datasets: [{ label: la, data: it.map(x => x.a), backgroundColor: '#737373' }, { label: lb, data: it.map(x => x.b), backgroundColor: '#22c55e' }] },
+      options: { indexAxis: 'y', maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        scales: { x: { ticks: { callback: v => brl(v) } }, y: { ticks: { font: { size: 14 } } } },
+        plugins: { legend: { position: 'top', labels: { font: { size: 14 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${brl(c.parsed.x)}`,
+          footer: its => { if (its.length < 2) return ''; const A = its[0].parsed.x, d = its[1].parsed.x - A; return `Variação: ${d > 0 ? '▲ +' : d < 0 ? '▼ −' : '= '}${brl(Math.abs(d))}${A ? ' (' + (d / A * 100).toFixed(0) + '%)' : ''}`; } } } } } }));
+  }
   if (g.type === 'compare') {
     const { a, b, it } = cmpData(g);
     return charts.push(new Chart($('#ch_' + g.id), { type: 'bar',
@@ -203,15 +222,15 @@ function dash() {
   const opt = (arr, v) => arr.map(([k, l]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${l}</option>`).join('');
   const mo = MES.map((m, i) => [i, m]);
   const panel = g => `<div class="gs"><div class="row"><input data-f="gtitle" data-id="${g.id}" value="${esc(g.title)}" placeholder="Título do gráfico" style="flex:1;min-width:140px">
-    <select data-f="gtype" data-id="${g.id}">${opt([['bar', 'Barras'], ['line', 'Linhas'], ['hbar', 'Ranking (barras horizontais)'], ['radar', 'Radar'], ['donut', 'Rosca'], ['pie', 'Pizza'], ['compare', 'Comparativo (2 meses)']], g.type)}</select>
-    ${!['donut', 'pie', 'hbar', 'radar', 'compare'].includes(g.type) ? `<select data-f="gmetric" data-id="${g.id}">${opt([['resumo', 'Salário × Gastos × Reserva'], ['cats', 'Por categoria']], g.metric)}</select>` : ''}</div>
-    <div class="row">${g.type === 'compare' ? `<label>Mês A <select data-f="gm1" data-id="${g.id}">${opt(mo, cmpM(g)[0])}</select></label><label>Mês B <select data-f="gm2" data-id="${g.id}">${opt(mo, cmpM(g)[1])}</select></label>` : `<label>De <select data-f="gfrom" data-id="${g.id}">${opt(mo, g.from)}</select></label><label>até <select data-f="gto" data-id="${g.id}">${opt(mo, g.to)}</select></label>`}
+    <select data-f="gtype" data-id="${g.id}">${opt([['bar', 'Barras'], ['line', 'Linhas'], ['hbar', 'Ranking (barras horizontais)'], ['radar', 'Radar'], ['donut', 'Rosca'], ['pie', 'Pizza'], ['compare', 'Comparativo (2 meses)'], ['comparey', 'Comparativo (média do ano × mês)']], g.type)}</select>
+    ${!['donut', 'pie', 'hbar', 'radar', 'compare', 'comparey'].includes(g.type) ? `<select data-f="gmetric" data-id="${g.id}">${opt([['resumo', 'Salário × Gastos × Reserva'], ['cats', 'Por categoria']], g.metric)}</select>` : ''}</div>
+    <div class="row">${g.type === 'comparey' ? `<label>Média do ano <select data-f="gya" data-id="${g.id}">${opt([[2026, '2026'], [2027, '2027']], cmpY(g).ya)}</select></label><label>Comparar com o mês <select data-f="gmb" data-id="${g.id}">${opt(mo, cmpY(g).mb)}</select></label><label>de <select data-f="gyb" data-id="${g.id}">${opt([[2026, '2026'], [2027, '2027']], cmpY(g).yb)}</select></label>` : g.type === 'compare' ? `<label>Mês A <select data-f="gm1" data-id="${g.id}">${opt(mo, cmpM(g)[0])}</select></label><label>Mês B <select data-f="gm2" data-id="${g.id}">${opt(mo, cmpM(g)[1])}</select></label>` : `<label>De <select data-f="gfrom" data-id="${g.id}">${opt(mo, g.from)}</select></label><label>até <select data-f="gto" data-id="${g.id}">${opt(mo, g.to)}</select></label>`}
     <label><input type="checkbox" data-f="gwide" data-id="${g.id}" ${g.wide ? 'checked' : ''}> Largura total</label>${['donut', 'pie'].includes(g.type) ? `<label>Rótulos <select data-f="glbl" data-id="${g.id}">${opt([['', 'Nenhum'], ['pct', 'Porcentagem'], ['val', 'Valor']], g.lbl || '')}</select></label>` : ''}</div>
-    ${['donut', 'pie', 'hbar', 'radar', 'compare'].includes(g.type) || g.metric === 'cats' ? `<div class="row">${S.cats.map(k => `<label class="chip"><input type="checkbox" data-f="gcat" data-id="${g.id}" data-c="${k.id}" ${g.cats.includes(k.id) ? 'checked' : ''}><i style="background:${k.color}"></i>${esc(k.name)}</label>`).join('')}</div><small>Nenhuma categoria marcada = todas, exceto as de reserva.</small>` : ''}
+    ${['donut', 'pie', 'hbar', 'radar', 'compare', 'comparey'].includes(g.type) || g.metric === 'cats' ? `<div class="row">${S.cats.map(k => `<label class="chip"><input type="checkbox" data-f="gcat" data-id="${g.id}" data-c="${k.id}" ${g.cats.includes(k.id) ? 'checked' : ''}><i style="background:${k.color}"></i>${esc(k.name)}</label>`).join('')}</div><small>Nenhuma categoria marcada = todas, exceto as de reserva.</small>` : ''}
     <div class="row" style="margin:10px 0 0"><button class="x" data-act="gdel" data-id="${g.id}">🗑 Remover gráfico</button></div></div>`;
   const card = g => `<div class="card gc ${g.wide ? 'wide' : ''}" data-id="${g.id}"><div class="gh"><span class="grip" draggable="true" title="Arraste para mover">⠿</span><h2>${esc(g.title)}</h2>
     <button class="x" data-act="gup" data-id="${g.id}" title="Mover para cima">▲</button><button class="x" data-act="gdn" data-id="${g.id}" title="Mover para baixo">▼</button><button class="x" data-ui="gedit" data-id="${g.id}" title="Configurar">⚙</button></div>
-    ${dedit === g.id ? panel(g) : ''}<div class="chart"><canvas id="ch_${g.id}"></canvas></div>${g.type === 'compare' ? cmpSum(g) : ''}</div>`;
+    ${dedit === g.id ? panel(g) : ''}<div class="chart"><canvas id="ch_${g.id}"></canvas></div>${g.type === 'compare' ? cmpSum(g) : g.type === 'comparey' ? cmpSumY(g) : ''}</div>`;
   return `<h1>Dashboard</h1><div class="grid">${kpi('Salário no ano', t('saldo'))}${kpi('Gastos no ano', t('g'))}${kpi('Reservado em ' + YR, t('sav'))}${kpi('Reserva total', resTot)}${kpi('Média mensal de gastos', act.length ? t('g') / act.length : 0)}${kpi('Disponível no ano', t('disp'), sgn(t('disp')))}</div>
   <div class="bar"><span style="color:var(--mut)">Arraste ⠿ ou use ▲▼ para reordenar · ⚙ para editar e filtrar</span><button class="b" data-act="gadd">+ Gráfico</button></div>
   <div class="charts">${S.dash.map(card).join('')}</div>`;
@@ -517,11 +536,11 @@ async function openOwn(id) {
     try { const r = await fb.getDoc(dref(user.uid, id)); S = load(r.exists() ? r.data() : {}, id); curId = id; bnames[id] = S.nome; if (!r.exists()) await cloud(); }
     catch (e) { alert('Não foi possível abrir a base: ' + (e.code || e.message)); }
   }
-  view = 'home'; mi = Math.max(0, ACTM()); render();
+  view = 'home'; YR = gAct().y; mi = Math.max(0, ACTM()); render();
 }
 async function openShared(x) {
   if (!viewing) await flush();
-  try { const r = await fb.getDoc(dref(x.uid, x.bid)); if (!r.exists()) return alert('Esta base está vazia.'); if (!viewing) mine = S; S = load(r.data(), x.bid); viewing = x; view = 'home'; mi = Math.max(0, ACTM()); }
+  try { const r = await fb.getDoc(dref(x.uid, x.bid)); if (!r.exists()) return alert('Esta base está vazia.'); if (!viewing) mine = S; S = load(r.data(), x.bid); viewing = x; view = 'home'; YR = gAct().y; mi = Math.max(0, ACTM()); }
   catch (er) { alert('Sem permissão para abrir esta base: ' + (er.code || er.message)); }
   render();
 }
@@ -764,7 +783,7 @@ const ACT = {
   verify() { fb.au.sendEmailVerification(user).then(() => alert('E-mail de verificação enviado. Confira também o spam.')).catch(er => alert(ERR(er))); },
   verified() { user.reload().then(() => user.getIdToken(true)).then(loadShared).then(render).catch(er => alert(ERR(er))); },
   openshare(d) { openShared(shared[+d.i]); },
-  backmine() { S = mine; viewing = null; mine = null; mi = Math.max(0, ACTM()); view = 'home'; },
+  backmine() { S = mine; viewing = null; mine = null; YR = gAct().y; mi = Math.max(0, ACTM()); view = 'home'; },
   guide() {
     const cur = curIdx(), T = +gd.ate, M0 = +gd.meta, n = T - cur, yr = k => k < 12 ? 2026 : 2027;
     if (!(M0 > 0) || !(n >= 1)) return alert('Informe a meta e um mês final depois do mês atual.');
@@ -847,6 +866,9 @@ $('#main').onchange = e => {
   else if (f === 'gto') { g.to = +t.value; g.from = Math.min(g.from, g.to); }
   else if (f === 'gm1') g.m1 = +t.value;
   else if (f === 'gm2') g.m2 = +t.value;
+  else if (f === 'gya') g.ya = +t.value;
+  else if (f === 'gmb') g.mb = +t.value;
+  else if (f === 'gyb') g.yb = +t.value;
   else if (f === 'gwide') g.wide = +t.checked;
   else if (f === 'gcat') g.cats = t.checked ? [...g.cats, t.dataset.c] : g.cats.filter(x => x !== t.dataset.c);
   save(); render();
@@ -1013,3 +1035,91 @@ Chart.defaults.color = '#8a8a8a';
 Chart.defaults.borderColor = '#262626';
 render();
 initFb();
+
+// ---------- toque numa parcela (celular) ----------
+function tipShow(el, t) {
+  let b = document.getElementById('tip'); if (!b) { b = document.createElement('div'); b.id = 'tip'; document.body.appendChild(b); }
+  b.textContent = t; b.hidden = false; const r = el.getBoundingClientRect();
+  b.style.left = Math.max(8, Math.min(r.left + r.width / 2 - b.offsetWidth / 2, innerWidth - b.offsetWidth - 8)) + 'px';
+  b.style.top = Math.max(8, r.top - b.offsetHeight - 8) + 'px';
+  clearTimeout(tipShow.t); tipShow.t = setTimeout(() => { b.hidden = true; }, 3500);
+}
+$('#main').addEventListener('click', e => { const sp = e.target.closest('.gbar span'); if (sp && innerWidth < 720 && sp.title) tipShow(sp, sp.title + (/R\$/.test(sp.title) ? '' : ' · valor ainda não lançado')); });
+addEventListener('scroll', () => { const b = document.getElementById('tip'); if (b) b.hidden = true; }, true);
+
+// ---------- calculadora ----------
+function cEval(src) {
+  const t = String(src).replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/,/g, '.');
+  const tk = t.match(/\d*\.?\d+|\d+\.?|[-+*/()]/g), bad = () => { throw new Error('x'); };
+  if (!tk || tk.join('') !== t) bad();
+  let p = 0; const peek = () => tk[p], nxt = () => tk[p++];
+  const ex = () => { let v = tm(); while (peek() === '+' || peek() === '-') { const o = nxt(), r = tm(); v = o === '+' ? v + r : v - r; } return v; };
+  const tm = () => { let v = fc(); for (;;) { const o = peek(); if (o === '*' || o === '/') { nxt(); const r = fc(); if (o === '/' && r === 0) bad(); v = o === '*' ? v * r : v / r; } else if (o === '(') v *= fc(); else break; } return v; };
+  const fc = () => { const o = peek(); if (o === '-') { nxt(); return -fc(); } if (o === '+') { nxt(); return fc(); } if (o === '(') { nxt(); const v = ex(); if (nxt() !== ')') bad(); return v; } if (o === undefined || !/^[\d.]/.test(o)) bad(); nxt(); const v = parseFloat(o); if (isNaN(v)) bad(); return v; };
+  const v = ex(); if (p < tk.length) bad(); return Math.round(v * 1e10) / 1e10;
+}
+
+const CLH = 'fin_calc_hist', COPS = '+−×÷';
+let cEx = '', cDone = false, cLast = null, cShowH = false, cBad = false, cHist = [];
+try { cHist = JSON.parse(localStorage.getItem(CLH)) || []; } catch (e) { cHist = []; }
+const cTry = x => { try { return cEval(x); } catch (e) { return null; } };
+const fN = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 10 });
+const cDisp = x => x.replace(/\./g, ',');
+const cStr = v => (Math.abs(v) >= 1e21 ? String(v) : v.toFixed(10).replace(/\.?0+$/, '')).replace('-', '−');
+const CK = [['C', 'C', 'fn'], ['⌫', 'B', 'fn'], ['(', '(', 'fn'], [')', ')', 'fn'], ['7', '7'], ['8', '8'], ['9', '9'], ['÷', '÷', 'op'], ['4', '4'], ['5', '5'], ['6', '6'], ['×', '×', 'op'], ['1', '1'], ['2', '2'], ['3', '3'], ['−', '−', 'op'], ['0', '0'], [',', '.'], ['=', '=', 'eq'], ['+', '+', 'op'], ['R · Registrar conta', 'R', 'rg']];
+document.body.insertAdjacentHTML('beforeend', `<button id="clf" aria-label="Calculadora" title="Calculadora">🔢</button>
+<div id="clm" hidden><div class="clh"><b>🔢 Calculadora</b><span><button class="x" id="clhb">🕘 Histórico</button><button class="x" id="clx" aria-label="Fechar">✕</button></span></div>
+<div class="cld"><div id="cle"></div><div id="clr"></div></div><div id="clhist" hidden></div>
+<div class="clk" id="clk">${CK.map(([l, k, c]) => `<button data-k="${k}" class="${c || ''}">${l}</button>`).join('')}</div></div>`);
+const clq = id => document.getElementById(id);
+const cHistHtml = () => cHist.length ? `<div class="clhd"><small>${cHist.length} registrada${cHist.length > 1 ? 's' : ''}</small><button class="x" data-hc="1">Limpar tudo</button></div>` + cHist.map((h, i) => `<div class="clhi"><div><small>${esc(h.e)} =</small><b>${fN(h.r)}</b></div><span><button class="x" data-hu="${i}" title="Usar o resultado">↩</button><button class="x" data-hd="${i}" title="Apagar">✕</button></span></div>`).join('') : '<p style="color:var(--mut)">Nenhuma conta registrada. Use o botão R para registrar uma conta.</p>';
+function cDraw() {
+  const has = /[+−×÷()]/.test(cEx.replace(/^−/, '')), v = cTry(cEx);
+  clq('cle').textContent = cDone && cLast ? cDisp(cLast.e) + ' =' : cDisp(cEx) || '0';
+  clq('clr').textContent = cBad ? 'Conta inválida' : cDone && cLast ? fN(cLast.r) : v !== null && has ? '= ' + fN(v) : '';
+  clq('clhist').hidden = !cShowH; clq('clk').hidden = cShowH; clq('clhb').textContent = cShowH ? '⬅ Teclado' : '🕘 Histórico';
+  if (cShowH) clq('clhist').innerHTML = cHistHtml();
+}
+function cReg() {
+  let e, r;
+  if (cDone && cLast) ({ e, r } = cLast);
+  else { e = cEx; r = cTry(cEx); if (r === null || !/[+−×÷()]/.test(cEx.replace(/^−/, ''))) return toast('Faça uma conta para registrar.'); }
+  const de = cDisp(e); if (cHist[0] && cHist[0].e === de && cHist[0].r === r && Date.now() - cHist[0].t < 3000) return;
+  cHist.unshift({ e: de, r, t: Date.now() }); cHist = cHist.slice(0, 100); localStorage.setItem(CLH, JSON.stringify(cHist)); toast(`Registrado: ${de} = ${fN(r)}`);
+}
+function cPress(k) {
+  cBad = false; const last = cEx.slice(-1), isOp = c => COPS.includes(c);
+  if (/\d/.test(k) || k === '.' || k === '(') {
+    if (cDone) { cEx = ''; cDone = false; }
+    if (k === '.') { const seg = cEx.split(/[+−×÷()]/).pop(); if (seg.includes('.')) return; if (seg === '') k = '0.'; }
+    if ((/\d/.test(k) || k === '(') && cEx.slice(-1) === ')') cEx += '×';
+    cEx += k;
+  } else if (k === ')') { if ((cEx.match(/\(/g) || []).length > (cEx.match(/\)/g) || []).length && last && !isOp(last) && last !== '(') cEx += ')'; }
+  else if (isOp(k)) {
+    cDone = false;
+    if (!cEx) { if (k === '−') cEx = '−'; }
+    else if (last === '(') { if (k === '−') cEx += k; }
+    else if (isOp(last)) { if (k === '−' && (last === '×' || last === '÷')) cEx += k; else cEx = cEx.slice(0, -1) + k; }
+    else cEx += k;
+  } else if (k === 'C') { cEx = ''; cDone = false; cLast = null; }
+  else if (k === 'B') { if (cDone) { cEx = ''; cDone = false; } else cEx = cEx.slice(0, -1); }
+  else if (k === '=') { if (cEx && !cDone) { const v = cTry(cEx); if (v === null) cBad = true; else { cLast = { e: cEx, r: v }; cEx = cStr(v); cDone = true; } } }
+  else if (k === 'R') cReg();
+  cDraw();
+}
+clq('clf').onclick = () => { const m = clq('clm'); m.hidden = !m.hidden; if (!m.hidden) cDraw(); };
+clq('clx').onclick = () => { clq('clm').hidden = true; };
+clq('clhb').onclick = () => { cShowH = !cShowH; cDraw(); };
+clq('clm').onclick = e => {
+  const k = e.target.closest('[data-k]'), u = e.target.closest('[data-hu]'), d = e.target.closest('[data-hd]'), c = e.target.closest('[data-hc]');
+  if (k) cPress(k.dataset.k);
+  else if (u) { cEx = cStr(cHist[+u.dataset.hu].r); cDone = false; cShowH = false; cDraw(); }
+  else if (d) { cHist.splice(+d.dataset.hd, 1); localStorage.setItem(CLH, JSON.stringify(cHist)); cDraw(); }
+  else if (c && confirm('Apagar todo o histórico da calculadora?')) { cHist = []; localStorage.setItem(CLH, '[]'); cDraw(); }
+};
+document.addEventListener('keydown', e => {
+  const m = clq('clm'); if (m.hidden || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+  if (e.key === 'Escape') { m.hidden = true; return; }
+  const k = ({ '*': '×', '/': '÷', '-': '−', x: '×', X: '×', ',': '.', Enter: '=', Backspace: 'B', Delete: 'C', c: 'C', C: 'C' })[e.key] || e.key;
+  if (/^[0-9.+−×÷()=BC]$/.test(k)) { e.preventDefault(); e.stopPropagation(); cPress(k); }
+}, true);
