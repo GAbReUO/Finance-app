@@ -214,3 +214,27 @@ select.fil{background:transparent;border:0;color:inherit;font:inherit;text-trans
 .lock #caf,.lock #cam{display:none}
 @media(max-width:720px){#caf{right:14px;bottom:130px}#cam{right:auto;left:50%;transform:translateX(-50%);bottom:0;width:min(380px,100%);max-height:58vh;border-radius:16px 16px 0 0}.n7 span{min-width:92px}}
 #cam u.yl{background:#facc15}.dyrs{row-gap:6px}
+/* fechamento do mês: abaixo das despesas no computador, no fim da tela no celular */
+.fech-pc{display:none}
+@media(min-width:901px){.fech-pc{display:block}.fech-m{display:none}}
+/* categorias: botões de adicionar e layout compacto (só computador) */
+.tgb{display:none}
+@media(min-width:721px){
+  .tgb{display:block;width:fit-content;margin:8px 0 10px}.catg>.card>.tgb:first-child{margin-top:0}
+  .addm:not(.open),.ncdh{display:none}
+  .catg{gap:10px}.catg>.card{padding:12px}
+  .catg .row{margin-bottom:8px}
+  .catg .ct td,.catg .ct th{padding:2px 6px}
+  .catg .ct input:not([type=color]):not([type=checkbox]){padding:3px 8px}
+  .catg .ct input[type=color]{width:32px;height:24px;padding:2px}
+}
+@media(min-width:1100px){
+  .catg{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);max-width:1300px}
+  .catg>.card:first-child{grid-column:1;grid-row:span 2}
+}
+/* filtros com várias opções (Mês) */
+button.fil{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}button.fil.on{color:var(--g)}
+#fmenu{position:fixed;z-index:46;min-width:210px;max-width:280px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 12px 40px rgba(0,0,0,.6)}#fmenu[hidden]{display:none}
+#fmenu label{display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer}
+#fmenu .fl{max-height:min(260px,45vh);overflow:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:4px 0 10px;padding:4px 0}
+#fmenu .fa{display:flex;justify-content:space-between;align-items:center}#fok:disabled{opacity:.4;cursor:default}

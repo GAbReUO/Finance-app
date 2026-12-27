@@ -46,7 +46,7 @@ const fix = s => { s.dash ??= DDASH(); s.pags ??= [...PAG]; s.shareEmails ??= []
 
 let S = fix(JSON.parse(localStorage.getItem('fin26') || 'null') || DEF());
 YR = gAct().y;
-let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, txForm = false, xForm = false, rForm = false, cardSel = 0, benForm = false, subForm = false, subM = null, subEdit = null, sugOpen = false, ppick = false, spick = false, fPag = '', fCat = '', spq = false, sgM = null, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
+let view = 'home', mi = Math.max(0, ACTM()), open = false, dedit = null, viewing = null, mine = null, shared = [], curId = 'state', bnames = {}, pform = false, plan = { nome: '', cor: '#22c55e', inicial: '', meses: '', valor: '', juros: '', marc: [] }, txForm = false, xForm = false, rForm = false, cardSel = 0, benForm = false, subForm = false, catForm = false, pagForm = false, cardForm = false, subM = null, subEdit = null, sugOpen = false, ppick = false, spick = false, fPag = [], fCat = [], spq = false, sgM = null, gpick = false, sgpick = false, simMi, drf = {}, gd = { meta: '', ate: 23, ini: '', juros: '' }, gres = null, cmpOn = false, charts = [], post = null, fb = null, user = null, timer;
 const M = i => MY(YR, i);
 const cat = id => S.cats.find(c => c.id === id);
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
@@ -308,10 +308,11 @@ const budAlerts = () => {
 function home() {
   const T = [['dash', '📊', 'Dashboard', 'O ano em gráficos que você monta e filtra.'], ['mes', '🗓️', 'Mês', 'Gastos, saldo e parcelas do mês.'], ['cg', '📋', 'Controle Geral', 'Todos os meses lado a lado, por categoria.'],
     ['res', '💰', 'Reserva', 'Quanto você guardou e o que já saiu.'], ['sim', '🧮', 'Simulação', 'Teste contas e veja quanto sobra.'], ['notes', '📝', 'Anotações', 'Notas livres com texto formatado.'], ['parc', '📆', 'Parcelamentos', 'Linha do tempo de todas as parcelas.'], ['subs', '🔁', 'Assinaturas e benefícios', 'Contas recorrentes, VA, VR e próximas cobranças.'], ['plan', '🎯', 'Planejamento', 'Calcule e acompanhe planos de economia.'], ['cats', '🏷️', 'Categorias', 'Crie categorias e escolha as cores.'], ['share', '🤝', 'Compartilhar', 'Deixe outras pessoas verem a sua base.']];
-  return `<h1>Olá${user ? ', ' + esc(uname(user)) : ''} 👋</h1>${budAlerts()}${next7()}
+  return `<h1>Olá${user ? ', ' + esc(uname(user)) : ''} 👋</h1>${budAlerts()}
   <div class="prv"><label class="tgl"><input type="checkbox" data-f="priv" ${PRIV ? 'checked' : ''}><i></i><span>Modo privacidade</span><b>${PRIV ? 'ON' : 'OFF'}</b></label><small>Oculta os valores em R$ em todas as telas (vale só para este aparelho).</small></div>
   <div class="card hero"><p>O <b>Oliveira Finance App</b> reúne o controle financeiro da família: registre os gastos de cada mês, acompanhe a reserva, simule as contas do próximo mês e veja tudo em gráficos. Os dados ficam salvos na nuvem, na sua conta.</p></div>
-  <div class="tiles">${T.map(([v, i, n, d]) => `<button class="card tile" data-ui="go" data-v="${v}"><span class="ti">${i}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
+  <div class="tiles">${T.map(([v, i, n, d]) => `<button class="card tile" data-ui="go" data-v="${v}"><span class="ti">${i}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+  <div style="margin-top:14px">${next7()}</div>`;
 }
 
 function mes() {
@@ -336,7 +337,7 @@ function mes() {
       plugins: { legend: { position: innerWidth < 720 ? 'bottom' : 'right' }, tooltip: { callbacks: { label: c => c.parsed.y ? `${c.dataset.label}: ${brl(c.parsed.y)}` : null, footer: it => 'Total: ' + brl(sum(it, i => i.parsed.y)) } } } } }));
   };
   const copt = S.cats.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join(''), popt = S.pags.map(p => `<option>${esc(p)}</option>`).join('');
-  const srt = m.tx.filter(x => (!fPag || x.pag === fPag) && (!fCat || x.cat === fCat)).sort((p, q) => (p.date || '9999').localeCompare(q.date || '9999'));
+  const srt = m.tx.filter(x => (!fPag.length || fPag.includes(x.pag)) && (!fCat.length || fCat.includes(cat(x.cat) ? x.cat : ''))).sort((p, q) => (p.date || '9999').localeCompare(q.date || '9999'));
   const rows = srt.map((x, i) => {
     const k = cat(x.cat), d = x.date || '', first = i === 0 || (srt[i - 1].date || '') !== d, last = i === srt.length - 1 || (srt[i + 1].date || '') !== d, e = f => `data-e="tx:${f}:${x.id}"`;
     return `<tr><td ${e('date')} class="${last ? '' : 'dm'}">${first && d ? d.split('-').reverse().join('/') : ''}</td><td ${e('valor')} class="n">${brl(x.valor)}</td><td ${e('pag')}>${esc(x.pag)}</td><td ${e('cat')}><span class="tag" style="background:${k?.color || '#94a3b8'}">${esc(k?.name || '—')}</span></td><td ${e('desc')} title="${esc(cmGet(x).join('\n'))}">${esc(x.desc)}${cmGet(x).length ? ' 💭' : ''}</td><td><button class="x" data-act="deltx" data-id="${x.id}">✕</button></td></tr>`;
@@ -355,10 +356,11 @@ function mes() {
   return `<h1>${MES[mi]} ${YR}</h1>${bud.some(x => x.pc >= 80) ? `<div class="ban"><span>⚠ ${bud.filter(x => x.pc >= 80).map(x => `<b>${esc(x.k.name)}</b> ${x.pc >= 100 ? 'passou do limite' : 'está em ' + x.pc.toFixed(0) + '% do limite'} (${brl(x.sp)} de ${brl(x.k.limite)})`).join(' · ')}</span></div>` : ''}
   <div class="row top"><div class="row" style="margin:0">${rc}</div><div class="seg">${[['mensal', 'Mensal'], ['quinzenal', 'Quinzenal'], ['semanal', 'Semanal']].map(([k, l]) => `<button data-act="modo" data-m="${k}" class="${md === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   <div class="grid">${kpi('Saldo inicial', c.saldo)}${kpi('Gastos do mês', c.g)}${kpi('Disponível', c.disp, sgn(c.disp))}${kpi('Reservado', c.sav)}${kpi('Parcelas a pagar mês seguinte', aPagar, 'warn')}</div>
-  <div class="cols"><div class="card"><h2>Despesas do mês</h2>
+  <div class="cols"><div><div class="card"><h2>Despesas do mês</h2>
   <div><button class="b sm" data-ui="txform" style="margin-right:6px">${txForm ? '✕ Cancelar' : '+ Adicionar despesa'}</button><button class="x" data-ui="pp">${ppick ? '✕ Fechar' : '+ Puxar parcelas mês anterior'}</button><button class="x" data-ui="ps">${spick ? '✕ Fechar' : '+ Puxar simulação'}</button><button class="x" data-ui="pg">${gpick ? '✕ Fechar' : '+ Puxar gasto do mês anterior'}</button></div>${ppick ? ppanel : ''}${spick ? spanel : ''}${gpick ? gpanel : ''}
   ${txForm ? `<div class="addf"><div class="row"><input id="nd" type="date" value="${todayStr()}"><input id="nv" type="number" step="0.01" placeholder="Valor" style="width:110px"><select id="np">${popt}</select><select id="nc">${copt}</select><input id="ni" placeholder="Descrição" style="flex:1;min-width:140px"><button class="b" data-act="addtx">Adicionar</button></div></div>` : ''}
-  <div class="scroll"><table><tr><th>Data</th><th class="n">Valor</th><th><select class="fil" data-f="fpag"><option value="">Pagamento ▾</option>${S.pags.map(p => `<option ${fPag === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></th><th><select class="fil" data-f="fcat"><option value="">Categoria ▾</option>${S.cats.map(c => `<option value="${c.id}" ${fCat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></th><th>Descrição</th><th></th></tr>${rows}</table></div>${fPag || fCat ? `<p style="margin:8px 0 0">Filtrado: <b>${brl(sum(srt, x => x.valor))}</b> em ${srt.length} lançamento(s)</p>` : ''}</div>
+  <div class="scroll"><table><tr><th>Data</th><th class="n">Valor</th><th>${fbtn('pag', 'Pagamento', fPag)}</th><th>${fbtn('cat', 'Categoria', fCat)}</th><th>Descrição</th><th></th></tr>${rows}</table></div>${fPag.length || fCat.length ? `<p style="margin:8px 0 0">Filtrado: <b>${brl(sum(srt, x => x.valor))}</b> em ${srt.length} lançamento(s)</p>` : ''}</div>
+  <div class="fech-pc">${closeCard()}</div></div>
   <div><div class="card" style="margin-bottom:14px"><div class="gh"><h2>Por categoria${cmpOn ? ' · vs média' : ''}</h2><button class="ibtn ${cmpOn ? 'on' : ''}" data-ui="cmp" title="Comparar com a média dos outros meses">i</button></div>${cmpOn ? `<div class="cmpl">${cmpHtml}</div>` : `<div class="chart" style="height:290px"><canvas id="cm"></canvas></div>`}</div>
   ${budCard}<div class="card"><h2>Próximo mês · parcelas</h2>
   <div><button class="x" data-ui="pf">${pform ? '✕ Fechar' : '+ Adicionar parcelamento'}</button></div>${pfm}
@@ -574,13 +576,13 @@ function catsV() {
   const prow = S.pags.map((p, i) => `<tr><td><input data-f="pname" data-id="${i}" value="${esc(p)}"></td><td><button class="x" data-act="delpag" data-id="${i}">✕</button></td></tr>`).join('');
   const rows = S.cats.map(c => `<tr><td><input type="color" data-f="ccolor" data-id="${c.id}" value="${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#94a3b8'}"></td><td><input data-f="cname" data-id="${c.id}" value="${esc(c.name)}"></td>
   <td class="n"><input type="number" step="0.01" min="0" data-f="climite" data-id="${c.id}" value="${c.limite ?? ''}" placeholder="sem limite" style="width:110px"></td><td><label title="Não conta como gasto"><input type="checkbox" data-f="csave" data-id="${c.id}" ${c.saving ? 'checked' : ''}> É reserva</label></td><td><span class="tag" id="pv_${c.id}" style="background:${c.color}">${esc(c.name)}</span></td><td><button class="x" data-act="delcat" data-id="${c.id}">✕</button></td></tr>`).join('');
-  return `<h1>Categorias</h1><div class="catg"><div class="card"><div class="row"><input type="color" id="ncc" value="#22c55e"><input id="ncn" placeholder="Nova categoria"><button class="b" data-act="addcat">Adicionar</button></div>
+  return `<h1>Categorias</h1><div class="catg"><div class="card"><button class="b sm tgb" data-ui="catf">${catForm ? '✕ Cancelar' : '+ Nova categoria'}</button><div class="addm ${catForm ? 'open' : ''}"><div class="row"><input type="color" id="ncc" value="#22c55e"><input id="ncn" placeholder="Nova categoria"><button class="b" data-act="addcat">Adicionar</button></div></div>
   <div class="scroll"><table class="ct"><tr><th>Cor</th><th>Nome</th><th class="n">Limite mensal (R$)</th><th>Tipo</th><th>Como aparece no Mês</th><th></th></tr>${rows}</table></div></div>
-  <div class="card"><h2>Formas de pagamento</h2><div class="row"><input id="npg" placeholder="Nova forma de pagamento"><button class="b" data-act="addpag">Adicionar</button></div><div class="scroll"><table class="ct"><tr><th>Nome</th><th></th></tr>${prow}</table></div></div>
+  <div class="card"><h2>Formas de pagamento</h2><button class="b sm tgb" data-ui="pagf">${pagForm ? '✕ Cancelar' : '+ Nova forma de pagamento'}</button><div class="addm ${pagForm ? 'open' : ''}"><div class="row"><input id="npg" placeholder="Nova forma de pagamento"><button class="b" data-act="addpag">Adicionar</button></div></div><div class="scroll"><table class="ct"><tr><th>Nome</th><th></th></tr>${prow}</table></div></div>
   <div class="card"><h2>Cartões (parcelamentos)</h2>
   <div class="row"><select data-f="cardsel" style="flex:1;min-width:150px">${S.cards.map((c, i) => `<option value="${i}" ${i === csel() ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
   ${S.cards.length ? `<div class="row"><input type="color" data-f="cdcolor" data-id="${csel()}" value="${/^#[0-9a-f]{6}$/i.test(S.cards[csel()].color) ? S.cards[csel()].color : '#94a3b8'}"><input data-f="cdname" data-id="${csel()}" value="${esc(S.cards[csel()].name)}" style="flex:1;min-width:120px"><button class="x" data-act="delcard" data-id="${csel()}" title="Remover cartão">✕ Remover</button></div><div class="row"><label>Fecha dia <input type="number" min="1" max="31" data-f="cdfech" data-id="${csel()}" value="${S.cards[csel()].fech || ''}" style="width:80px"></label><label>Vence dia <input type="number" min="1" max="31" data-f="cdvenc" data-id="${csel()}" value="${S.cards[csel()].venc || ''}" style="width:80px"></label></div><small style="color:var(--mut)">Com o dia de vencimento, a fatura das parcelas desse cartão aparece no Calendário e nos Próximos 7 dias. Os cartões são atribuídos em Parcelamentos.</small>` : '<small style="color:var(--mut)">Nenhum cartão cadastrado.</small>'}
-  <h2 style="margin-top:16px">Novo cartão</h2><div class="row"><input type="color" id="ncdc" value="#8a05be"><input id="ncd" placeholder="Nome do novo cartão" style="flex:1;min-width:120px"><button class="b" data-act="addcard">Adicionar</button></div></div></div>`;
+  <h2 class="ncdh">Novo cartão</h2><button class="b sm tgb" data-ui="cardf">${cardForm ? '✕ Cancelar' : '+ Novo cartão'}</button><div class="addm ${cardForm ? 'open' : ''}"><div class="row"><input type="color" id="ncdc" value="#8a05be"><input id="ncd" placeholder="Nome do novo cartão" style="flex:1;min-width:120px"><button class="b" data-act="addcard">Adicionar</button></div></div></div></div>`;
 }
 
 function loginV() {
@@ -626,7 +628,7 @@ async function bmenu(btn) {
 }
 const ban = () => `<div class="ban"><span>👁 Você está vendo <b>${esc(viewing.label)}</b> de ${esc(viewing.owner)} · somente leitura</span><button class="b" data-act="backmine">Voltar para minha base</button></div>`;
 function shareV() {
-  if (!(fb && user)) return '<h1>Compartilhar</h1><div class="card">Disponível apenas com login na nuvem.</div>';
+  if (!(fb && user)) return '<h1>Compartilhar</h1><div class="card">Disponível apenas com login na nuvem.</div>' + bkCard();
   const mineL = S.shareEmails.map((e, i) => `<tr><td>${esc(e)}</td><td>${esc(S.shareLabels[e] || '')}</td><td><button class="x" data-act="delshare" data-id="${i}">✕</button></td></tr>`).join('');
   const sh = shared === null ? '<p style="color:var(--red)">Não foi possível carregar. Verifique se seu e-mail está verificado.</p>'
     : shared.length ? `<div class="scroll"><table><tr><th>Base</th><th>Compartilhada por</th><th></th></tr>${shared.map((x, i) => `<tr><td>${esc(x.label)}</td><td>${esc(x.owner)}</td><td class="n"><button class="b" data-act="openshare" data-i="${i}">Abrir</button></td></tr>`).join('')}</table></div>` : '<p style="color:var(--mut)">Ninguém compartilhou uma base com você ainda.</p>';
@@ -634,7 +636,7 @@ function shareV() {
   ${user.emailVerified ? '' : `<div class="card" style="margin-bottom:14px"><h2>Verifique seu e-mail</h2><p>Para ver bases compartilhadas com você, seu e-mail precisa estar verificado.</p><div class="row"><button class="b" data-act="verify">Enviar e-mail de verificação</button><button class="x" data-act="verified">Já verifiquei</button></div></div>`}
   <div class="card" style="margin-bottom:14px"><h2>Base atual: ${esc(S.nome || '')} · quem pode ver (somente leitura)</h2><div class="row"><input id="shr" type="email" placeholder="E-mail da pessoa" style="flex:1;min-width:170px"><input id="shl" placeholder="Nome que ela verá (ex.: Dados 1)" style="flex:1;min-width:170px"><button class="b" data-act="addshare">Compartilhar</button></div>
   <div class="scroll"><table>${mineL}</table></div></div>
-  <div class="card"><h2>Bases compartilhadas comigo</h2>${sh}</div>`;
+  <div class="card"><h2>Bases compartilhadas comigo</h2>${sh}</div>${bkCard()}`;
 }
 
 function parcV() {
@@ -754,6 +756,39 @@ $('#main').addEventListener('click', e => {
 document.addEventListener('click', e => { const td = e.target.closest('td[data-e]'); if (!e.target.closest('#cmenu') && !(td && /:desc:/.test(td.dataset.e))) cmClose(); });
 addEventListener('scroll', e => { if (!e.target.closest?.('#cmenu')) cmClose(); }, true);
 
+// ---------- filtros com várias opções (estilo Excel) ----------
+const fbtn = (k, label, sel) => `<button class="fil ${sel.length ? 'on' : ''}" data-flt="${k}">${label}${sel.length ? ' (' + sel.length + ')' : ''} ▾</button>`;
+document.body.insertAdjacentHTML('beforeend', '<div id="fmenu" hidden></div>');
+let fKind = null, fPos = '';
+const fClose = () => { fKind = null; $('#fmenu').hidden = true; };
+const fAt = () => { const r = document.querySelector(`#main [data-flt="${fKind}"]`)?.getBoundingClientRect(); return r ? Math.round(r.left) + ':' + Math.round(r.top) : ''; };
+function fSync() {
+  const all = [...$('#fmenu').querySelectorAll('[data-fv]')], n = all.filter(x => x.checked).length, t = $('#fall');
+  t.checked = n === all.length; t.indeterminate = n > 0 && n < all.length; $('#fok').disabled = !n;
+}
+function fOpen(btn) {
+  const k = btn.dataset.flt; if (fKind === k) return fClose();
+  const tx = M(mi).tx, sel = k === 'pag' ? fPag : fCat;
+  const opts = k === 'pag' ? [...new Set([...S.pags, ...tx.map(x => x.pag)])].map(p => [p, p || '— sem pagamento'])
+    : [...S.cats.map(c => [c.id, c.name]), ...(tx.some(x => !cat(x.cat)) ? [['', '— sem categoria']] : [])];
+  fKind = k; fPos = fAt(); const b = $('#fmenu');
+  b.innerHTML = `<label><input type="checkbox" id="fall"> <b>(Selecionar tudo)</b></label><div class="fl">${opts.map(([v, l]) => `<label><input type="checkbox" data-fv="${esc(v)}" ${!sel.length || sel.includes(v) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div><div class="fa"><button class="b sm" id="fok">Aplicar</button><button class="x" id="fno">Cancelar</button></div>`;
+  b.hidden = false; fSync();
+  const r = btn.getBoundingClientRect(); b.style.left = Math.max(8, Math.min(r.left, innerWidth - b.offsetWidth - 8)) + 'px';
+  b.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - b.offsetHeight - 8)) + 'px';
+}
+$('#fmenu').onchange = e => { if (e.target.id === 'fall') $('#fmenu').querySelectorAll('[data-fv]').forEach(x => { x.checked = e.target.checked; }); fSync(); };
+$('#fmenu').onclick = e => {
+  if (e.target.id === 'fno') return fClose();
+  if (e.target.id !== 'fok') return;
+  const all = [...$('#fmenu').querySelectorAll('[data-fv]')], on = all.filter(x => x.checked).map(x => x.dataset.fv), v = on.length === all.length ? [] : on;
+  if (fKind === 'pag') fPag = v; else fCat = v;
+  fClose(); render();
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-flt]'); if (b) fOpen(b); else if (!e.target.closest('#fmenu')) fClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fClose(); });
+addEventListener('scroll', () => { if (fKind && fAt() !== fPos) fClose(); }, true);
+
 function offerUndo(before) {
   const after = clone(S), id = curId; if (eq(before, after)) return;
   document.getElementById('undo')?.remove();
@@ -835,9 +870,9 @@ function closeCard() {
   return `<div class="card" style="margin-top:14px"><h2>Fechamento de ${MES[mi]}</h2><p>Entrada <b>${brl(c.saldo)}</b> · Gastos <b>${brl(c.g)}</b> · Reservado <b>${brl(c.sav)}</b> · Sobra <b class="${sgn(c.disp)}">${brl(c.disp)}</b></p>
   ${done ? `<p>✓ ${brl(done.valor)} enviados para a Reserva. <button class="x" data-act="delfech">Desfazer fechamento</button></p>` : c.disp > 0 ? '<button class="b" data-act="addfech">Mandar sobra para a Reserva</button>' : '<small style="color:var(--mut)">Sem sobra para enviar.</small>'}</div>`;
 }
-const mesS = () => mes() + closeCard();
+const mesS = () => `${mes()}<div class="fech-m">${closeCard()}</div>`;
 // ---------- backup (somente as bases do próprio usuário) ----------
-const homeS = () => home() + (viewing ? '' : `<div class="card" style="margin-top:14px"><h2>Backup dos meus dados</h2><p style="color:var(--mut)">Inclui somente as suas bases. Bases que outras pessoas compartilharam com você não entram.</p><div class="row"><button class="b" data-ui="bkdown">Baixar backup</button><label class="x" style="cursor:pointer">Restaurar de um arquivo<input type="file" class="bkf" accept=".json" hidden></label></div></div>`);
+const bkCard = () => (viewing ? '' : `<div class="card" style="margin-top:14px"><h2>Backup dos meus dados</h2><p style="color:var(--mut)">Inclui somente as suas bases. Bases que outras pessoas compartilharam com você não entram.</p><div class="row"><button class="b" data-ui="bkdown">Baixar backup</button><label class="x" style="cursor:pointer">Restaurar de um arquivo<input type="file" class="bkf" accept=".json" hidden></label></div></div>`);
 async function bkData() {
   const bases = {};
   if (fb && user) {
@@ -876,10 +911,10 @@ function render() {
   charts.forEach(c => c.destroy()); charts = []; post = null; side(); document.body.classList.toggle('lock', !!(fb && !user)); document.body.classList.toggle('priv', PRIV); { const q = $('#qkf'); if (q) q.hidden = !!((fb && !user) || viewing); }
   if (fb && !user) { $('#main').innerHTML = loginV(); return; }
   if (viewing && view === 'share') view = 'home';
-  $('#main').innerHTML = (viewing ? ban() : locked() ? '<div class="ban"><span>⏳ Lendo a nuvem. As alterações ficam desativadas até a leitura dar certo.</span><button class="b" data-ui="retry">Tentar de novo</button></div>' : '') + { home: homeS, dash, mes: mesS, cg: cgS, res, sim, notes: notesV, subs: subsV, cats: catsV, share: shareV, parc: parcV, plan: planS }[view]();
+  $('#main').innerHTML = (viewing ? ban() : locked() ? '<div class="ban"><span>⏳ Lendo a nuvem. As alterações ficam desativadas até a leitura dar certo.</span><button class="b" data-ui="retry">Tentar de novo</button></div>' : '') + { home, dash, mes: mesS, cg: cgS, res, sim, notes: notesV, subs: subsV, cats: catsV, share: shareV, parc: parcV, plan: planS }[view]();
   Object.entries(drf).forEach(([k, v]) => { const el = $('#' + k); if (el && el.tagName !== 'DIV') el.value = v; });
   post?.();
-  if (viewing || locked()) $('#main').querySelectorAll('input,select,textarea,[data-act]').forEach(el => { if (el.dataset.act !== 'backmine' && !['priv', 'fpag', 'fcat'].includes(el.dataset.f) && !el.id.startsWith('sq')) el.disabled = true; });
+  if (viewing || locked()) $('#main').querySelectorAll('input,select,textarea,[data-act]').forEach(el => { if (el.dataset.act !== 'backmine' && el.dataset.f !== 'priv' && !el.id.startsWith('sq')) el.disabled = true; });
 }
 
 // ---------- eventos ----------
@@ -956,8 +991,8 @@ const ACT = {
   gdel(d) { if (confirm('Remover este gráfico?')) S.dash = S.dash.filter(g => g.id !== d.id); },
   gup(d) { mv(d.id, -1); }, gdn(d) { mv(d.id, 1); },
   modo(d) { M(mi).modo = d.m; },
-  addpag() { const n = val('#npg').trim(); if (n && !S.pags.includes(n)) S.pags.push(n); },
-  delpag(d) { const n = S.pags[+d.id]; if (YRS().some(y => MES.some((_, i) => [...MY(y, i).tx, ...MY(y, i).inst].some(x => x.pag === n)))) return alert('Esta forma de pagamento tem lançamentos. Altere-os antes de excluir.'); S.pags.splice(+d.id, 1); },
+  addpag() { const n = val('#npg').trim(); if (n && !S.pags.includes(n)) { S.pags.push(n); pagForm = false; } },
+  delpag(d) { const n = S.pags[+d.id]; if (YRS().some(y => MES.some((_, i) => [...MY(y, i).tx, ...MY(y, i).inst].some(x => x.pag === n)))) return alert('Esta forma de pagamento tem lançamentos. Altere-os antes de excluir.'); S.pags.splice(+d.id, 1); fPag = fPag.filter(v => v !== n); },
   addshare() { const e = val('#shr').trim().toLowerCase(), lb = val('#shl').trim() || S.nome; if (!e.includes('@') || e === user.email.toLowerCase() || S.shareEmails.includes(e)) return alert('Informe um e-mail válido, diferente do seu e ainda não compartilhado.'); S.shareEmails.push(e); S.shareLabels[e] = lb; fb.setDoc(fb.doc(fb.db, 'shared', e, 'from', user.uid), { ownerEmail: user.email, ownerName: uname(user), bases: { [curId]: lb } }, { merge: true }).catch(er => alert(ERR(er))); },
   delshare(d) { const e = S.shareEmails.splice(+d.id, 1)[0]; delete S.shareLabels[e]; fb.setDoc(fb.doc(fb.db, 'shared', e, 'from', user.uid), { bases: { [curId]: fb.deleteField() } }, { merge: true }).catch(() => {}); },
   verify() { fb.au.sendEmailVerification(user).then(() => alert('E-mail de verificação enviado. Confira também o spam.')).catch(er => alert(ERR(er))); },
@@ -985,18 +1020,19 @@ const ACT = {
     if (i < 0) S.plans.push(q); else S.plans[i] = q; plan = JSON.parse(JSON.stringify(q));
   },
   pldel(d) { if (confirm('Excluir este plano?')) { S.plans = S.plans.filter(x => x.id !== d.id); if (plan.id === d.id) plan.id = null; } },
-  addcard() { const n = (val('#ncd') || '').trim(); if (n && !S.cards.some(c => c.name.toLowerCase() === n.toLowerCase())) { S.cards.push({ name: n, color: val('#ncdc') || '#94a3b8' }); cardSel = S.cards.length - 1; } },
+  addcard() { const n = (val('#ncd') || '').trim(); if (n && !S.cards.some(c => c.name.toLowerCase() === n.toLowerCase())) { S.cards.push({ name: n, color: val('#ncdc') || '#94a3b8' }); cardSel = S.cards.length - 1; cardForm = false; } },
   delcard(d) { cardSel = 0; const n = S.cards[+d.id]?.name; S.cards.splice(+d.id, 1); Object.keys(S.parcCard).forEach(k => { if (S.parcCard[k] === n) delete S.parcCard[k]; }); },
   addfech() { const v = Math.round(calc(mi).disp * 100) / 100, key = YR + '-' + mi; if (v > 0 && !S.res.extras.some(e => e.fech === key) && confirm(`Enviar ${brl(v)} para a Reserva?`)) S.res.extras.push({ id: uid(), y: YR, m: mi, valor: v, desc: 'Sobra de ' + MES[mi], fech: key }); },
   delfech() { S.res.extras = S.res.extras.filter(e => e.fech !== YR + '-' + mi); },
-  addcat() { const n = val('#ncn').trim(); if (n) S.cats.push({ id: uid(), name: n, color: val('#ncc'), saving: false }); },
+  addcat() { const n = val('#ncn').trim(); if (n) { S.cats.push({ id: uid(), name: n, color: val('#ncc'), saving: false }); catForm = false; } },
   delcat(d) {
-    if (MES.some((_, i) => M(i).tx.some(x => x.cat === d.id))) return alert('Esta categoria tem lançamentos. Mova-os antes de excluir.');
-    S.cats = S.cats.filter(c => c.id !== d.id);
+    const ys = YRS().filter(y => MES.some((_, i) => (MO(y)[i]?.tx || []).some(x => x.cat === d.id)));
+    if (ys.length) return alert(`Esta categoria tem lançamentos em ${ys.join(', ')}. Mova-os antes de excluir.`);
+    S.cats = S.cats.filter(c => c.id !== d.id); fCat = fCat.filter(v => v !== d.id);
   }
 };
 const goto = v => { if (v === 'mes') { open = true; mi = Math.max(0, ACTM()); } view = v; if (v === 'share' && user) loadShared().then(render); };
-const UI = { go: d => goto(d.v), bform: () => { benForm = !benForm; drf = {}; }, txform: () => { txForm = !txForm; drf = {}; }, xform: () => { xForm = !xForm; drf = {}; }, rform: () => { rForm = !rForm; drf = {}; }, sform: () => { subForm = !subForm; drf = {}; }, sbe: d => { subEdit = subEdit === d.id ? null : d.id; }, sug: () => { sugOpen = !sugOpen; }, gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
+const UI = { go: d => goto(d.v), catf: () => { catForm = !catForm; drf = {}; }, pagf: () => { pagForm = !pagForm; drf = {}; }, cardf: () => { cardForm = !cardForm; drf = {}; }, bform: () => { benForm = !benForm; drf = {}; }, txform: () => { txForm = !txForm; drf = {}; }, xform: () => { xForm = !xForm; drf = {}; }, rform: () => { rForm = !rForm; drf = {}; }, sform: () => { subForm = !subForm; drf = {}; }, sbe: d => { subEdit = subEdit === d.id ? null : d.id; }, sug: () => { sugOpen = !sugOpen; }, gedit: d => { dedit = dedit === d.id ? null : d.id; }, pf: () => { pform = !pform; }, pp: () => { ppick = !ppick; spick = false; gpick = false; }, ps: () => { spick = !spick; ppick = false; gpick = false; }, pg: () => { gpick = !gpick; ppick = false; spick = false; }, sg: () => { sgpick = !sgpick; },
   pdot: d => { const a = plan.marc, m = +d.m, i = a.indexOf(m); i < 0 ? a.push(m) : a.splice(i, 1); },
   plnew: () => { plan = newPlan(); },
   cmp: () => { cmpOn = !cmpOn; },
@@ -1017,8 +1053,6 @@ $('#main').onclick = e => {
 $('#main').onchange = e => {
   const t = e.target, f = t.dataset.f; if (!f) return;
   if (f === 'priv') { PRIV = t.checked; localStorage.setItem('fin_priv', PRIV ? '1' : '0'); return render(); }
-  if (f === 'fpag') { fPag = t.value; return render(); }
-  if (f === 'fcat') { fCat = t.value; return render(); }
   if (viewing || locked()) return render();
   if (f === 'cdfech' || f === 'cdvenc') { S.cards[+t.dataset.id][f.slice(2)] = t.value === '' ? '' : Math.min(31, Math.max(1, Math.round(+t.value))); save(); return render(); }
   if (f === 'sgm') { sgM = t.value; return render(); }
@@ -1040,7 +1074,7 @@ $('#main').onchange = e => {
   else if (f === 'son') s.on = t.checked;
   else if (f === 'q1' || f === 'q2' || f === 'vsem') M(mi)[f] = +t.value;
   else if (f === 'nsem') M(mi).nsem = t.value === '' ? undefined : +t.value;
-  else if (f === 'pname') { const n = +t.dataset.id, old = S.pags[n], nv = t.value.trim() || old; YRS().forEach(y => MES.forEach((_, i) => [...MY(y, i).tx, ...MY(y, i).inst].forEach(x => { if (x.pag === old) x.pag = nv; }))); S.pags[n] = nv; }
+  else if (f === 'pname') { const n = +t.dataset.id, old = S.pags[n], nv = t.value.trim() || old; YRS().forEach(y => MES.forEach((_, i) => [...MY(y, i).tx, ...MY(y, i).inst].forEach(x => { if (x.pag === old) x.pag = nv; }))); S.subs.forEach(x => { if (x.pag === old) x.pag = nv; }); fPag = fPag.map(v => v === old ? nv : v); S.pags[n] = nv; }
   else if (f === 'gtitle') g.title = t.value;
   else if (f === 'gtype') g.type = t.value;
   else if (f === 'glbl') g.lbl = t.value;
