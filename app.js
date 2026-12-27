@@ -665,7 +665,7 @@ function parcV() {
   const buckets = [...S.cards.map(c => c.name), ''].map(c => ({ c, items: info.filter(x => x.card === c) })).filter(b => b.items.length);
   const cardsHtml = `<h2 style="margin:18px 0 6px">Dívidas por cartão · só parcelamentos em vigor</h2><div class="card"><div class="row" style="color:var(--mut)"><small>Escolha o cartão de cada parcelamento. Para adicionar ou editar cartões, use a janela <b>Categorias</b>.</small></div>
   <div class="scroll"><table class="ct"><tr><th>Parcelamento</th><th>Parcela</th><th class="n">Restante</th><th>Cartão</th></tr>${info.map(x => `<tr><td>${esc(x.g.desc)}</td><td>${x.k}/${x.g.n} · restam ${x.rem}${x.paid ? ' <small style="color:var(--g)">✓ paga neste mês</small>' : ''}${x.ahead ? ` <small style="color:var(--g)">✓ ${x.ahead} adiantada${x.ahead > 1 ? 's' : ''}</small>` : ''}</td><td class="n">${brl(x.rest)}</td><td><select data-f="parcard" data-id="${encodeURIComponent(x.g.key)}"><option value="">— sem cartão —</option>${S.cards.map(c => `<option ${c.name === x.card ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--mut)">Nenhum parcelamento em vigor.</td></tr>'}</table></div></div>
-  <div class="plsv" style="margin-top:12px">${buckets.map(b => `<div class="card" style="${b.c ? 'border:2px solid ' + (S.cards.find(c => c.name === b.c)?.color || '#94a3b8') : ''}"><h2 style="margin:0 0 4px">${b.c ? esc(b.c) : 'Sem cartão definido'}</h2><b style="font-size:20px;color:var(--g)">${brl(sum(b.items, x => x.rest))}</b><small style="color:var(--mut)"> restante · ${brl(sum(b.items, x => x.mon))} neste mês</small>${b.items.map(x => `<div style="color:var(--mut);margin-top:4px">${esc(x.g.desc)} · ${x.k}/${x.g.n} · ${brl(x.rest)}</div>`).join('')}</div>`).join('')}</div>`;
+  <div class="plsv" style="margin-top:12px">${buckets.map(b => `<div class="card" style="${b.c ? 'border:2px solid ' + (S.cards.find(c => c.name === b.c)?.color || '#94a3b8') : ''}"><h2 style="margin:0 0 4px">${b.c ? esc(b.c) : 'Sem cartão definido'}</h2><b style="font-size:20px;color:var(--g)">${brl(sum(b.items, x => x.rest))}</b><small style="color:var(--mut)"> restante · ${brl(sum(b.items, x => x.mon))} neste mês</small>${fechInfo(b.c)}${b.items.map(x => `<div style="color:var(--mut);margin-top:4px">${esc(x.g.desc)} · ${x.k}/${x.g.n} · ${brl(x.rest)}</div>`).join('')}</div>`).join('')}</div>`;
   return `<h1>Parcelamentos</h1><div class="card scroll vs" style="padding:0"><div class="gantt" style="--n:${N}">
   <div class="gr gy" style="--r:1"><div class="gl"></div><div class="gln" style="grid-template-columns:repeat(${N / 12},1fr)">${YRS().map(y => `<div>${y}</div>`).join('')}</div></div>
   <div class="gr gh" style="--r:2"><div class="gl">Parcelamento</div><div class="gln">${cells(c => MES[c % 12].slice(0, 3))}</div></div>
@@ -674,6 +674,13 @@ function parcV() {
   <p style="color:var(--mut);font-size:13px">Cada coluna mostra a parcela paga naquele mês (o que você lança em “Próximo mês · parcelas” aparece no mês seguinte). ✓ = parcela marcada como paga. O mês destacado é o mês ativo. Passe o mouse (ou toque) para ver o valor.</p>${cardsHtml}`;
 }
 
+const proxFech = name => {
+  const d = +S.cards.find(c => c.name === name)?.fech; if (!(d >= 1)) return null;
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const em = k => new Date(t.getFullYear(), t.getMonth() + k, Math.min(d, new Date(t.getFullYear(), t.getMonth() + k + 1, 0).getDate()));
+  return em(0) >= t ? em(0) : em(1);
+};
+const fechInfo = name => { if (!name) return ''; const d = proxFech(name); return `<div style="margin:6px 0">📅 ${d ? `Próximo fechamento: <b>${d.toLocaleDateString('pt-BR')}</b>` : '<small style="color:var(--mut)">Dia de fechamento não definido (cadastre em Categorias)</small>'}</div>`; };
 const mlb = i => MES[i % 12].slice(0, 3).toUpperCase() + ' ' + (2026 + Math.floor(i / 12));
 const resNow = () => (+S.res.inicial || 0) + YRS().reduce((t, y) => t + inY(y, () => sum(MES.map((_, i) => i), i => calc(i).sav)), 0) + sum(S.res.extras, e => e.valor) - sum(S.res.saidas, x => x.valor);
 function guideRes(g) {
